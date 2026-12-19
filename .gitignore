@@ -1,0 +1,21 @@
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Real pages and experiment data are never committed
+data/recorded/
+experiments/**/input/
+experiments/**/output/
+
+# Editors and system files
+.DS_Store
+.idea/
+.vscode/
