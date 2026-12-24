@@ -1,0 +1,19 @@
+schema_version: 1
+start_urls:
+  - https://careers.example.test/openings
+listing:
+  format: html
+  item: {css: "div.job-board li.job-row"}
+  fields:
+    - {name: title, css: ".job-link"}
+    - {name: url, css: "a.job-link", attr: href}
+    - {name: location, css: ".job-town"}
+  count: {css: "p.job-total"}
+  anchors:
+    - {css: "div.job-board"}
+  empty_marker: {text: "There are no open positions at the moment."}
+detail:
+  format: html
+  fields:
+    - {name: description, css: "div.job-description"}
+notes: "Invented site for tests. Empty versus broken (E-04)."

@@ -1,0 +1,14 @@
+schema_version: 1
+start_urls:
+  - https://api.example.test/openings
+listing:
+  format: json
+  item: {path: "$.jobs[*]"}
+  fields:
+    - {name: title, path: "$.title"}
+    - {name: url, path: "$.link"}
+    - {name: description, path: "$.text"}
+  count: {path: "$.total"}
+  anchors:
+    - {path: "$.total"}
+notes: "Invented JSON site for tests. Empty versus broken (E-04)."

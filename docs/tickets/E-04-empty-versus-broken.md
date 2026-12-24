@@ -59,9 +59,9 @@ The 20 cases and the final rule.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_empty_vs_broken.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] No file in `src/` was changed
+- [x] `uv run pytest tests/test_empty_vs_broken.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] No file in `src/` was changed
 
 ## Not in this ticket
 
