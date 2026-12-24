@@ -30,7 +30,7 @@ from src.delivery import pull
 from src.migrate import migrate
 from src.models import RecipeOrigin, RecipeState, TaskKind
 from src.recipe_io import parse_recipe, recipe_errors
-from src.recipes import decide_recipe, get_active_recipe, get_recipe, save_recipe
+from src.recipes import decide_recipe, failed_checks, get_active_recipe, get_recipe, save_recipe
 from src.runs import get_run
 from src.sites import get_site, owner_watches_site
 from src.tasks import enqueue, get_task, open_task
@@ -174,13 +174,18 @@ def read_recipe(site_id: int, version: int, owner_id: Annotated[OwnerId, Query()
 
 @v1.post("/sites/{site_id}/recipes/{version}/decision")
 def decide(site_id: int, version: int, body: DecisionRequest) -> DecisionOut:
-    """Approve or reject a proposed version (SET-2). Approval needs a stored sample (SDD 12.9)."""
+    """Approve or reject a proposed version (SET-2).
+
+    Approval needs a stored sample whose checks did not fail (SDD 12.9). Rejecting is always allowed.
+    """
     require_watch(site_id, body.owner_id)
     row = _recipe_or_404(site_id, version)
     if row["state"] != RecipeState.PROPOSED:
         raise ApiError(409, "conflict", _NOT_WAITING)
     if body.approve and row["sample"] is None:
         raise ApiError(409, "conflict", "The sample is not ready yet.")
+    if body.approve and failed_checks(row):
+        raise ApiError(409, "conflict", "This recipe failed its checks and cannot be approved.")
     try:
         decided = decide_recipe(site_id, version, body.approve, body.owner_id)
     except ValueError as exc:

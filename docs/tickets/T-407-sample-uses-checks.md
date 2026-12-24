@@ -61,9 +61,9 @@ In `src/recipes.py`, `decide_recipe` on approval already sets `proven = true`. C
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_sample.py tests/test_api_recipes.py tests/test_cli.py tests/test_recipes.py` passes
-- [ ] `uv run python verify_s1.py` still passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_sample.py tests/test_api_recipes.py tests/test_cli.py tests/test_recipes.py` passes
+- [x] `uv run python verify_s1.py` still passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 

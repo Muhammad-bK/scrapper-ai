@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+import yaml
 
 import src.cli
 import src.collect
@@ -114,13 +115,14 @@ def test_load_recipe_prints_the_proposed_version(
     assert out.strip() == "recipe version 1 (proposed)"
 
 
-def test_sample_prints_three_titles(cli: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+def test_sample_prints_five_titles(cli: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     _site_with_recipe(capsys)
     code, out, _ = _run(capsys, "sample", "--site", "1", "--version", "1")
     assert code == 0
     assert "jobs_on_first_page: 3" in out
-    titles = out.split("titles (3):\n", 1)[1].splitlines()
-    assert len(titles) == 3
+    assert "problem:" not in out
+    titles = out.split("titles (5):\n", 1)[1].splitlines()
+    assert len(titles) == 5
     assert all(title.startswith("  ") and title.strip() for title in titles)
 
 
@@ -152,6 +154,30 @@ def test_approve_refuses_a_version_with_no_sample(
     assert out == ""
     assert err.startswith("error: the sample is not ready yet")
     assert get_recipe(1, 1)["state"] == "proposed"
+
+
+def test_approve_refuses_a_version_that_failed_its_checks(
+    cli: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    recipe = yaml.safe_load(Path(RECIPE_FILE).read_text(encoding="utf-8"))
+    recipe["listing"]["anchors"] = [{"css": "table#nowhere"}]
+    recipe_file = tmp_path / "wrong_anchor.yaml"
+    recipe_file.write_text(yaml.safe_dump(recipe), encoding="utf-8")
+    assert _run(capsys, "add-site", "--url", SITE_URL, "--name", "Example Ltd")[0] == 0
+    assert _run(capsys, "load-recipe", "--site", "1", "--file", str(recipe_file))[0] == 0
+    code, out, _ = _run(capsys, "sample", "--site", "1", "--version", "1")
+    assert code == 0
+    assert "problem: An anchor is missing" in out
+
+    code, out, err = _run(capsys, "approve", "--site", "1", "--version", "1", "--owner", "owner-a")
+
+    assert code == 1
+    assert out == ""
+    assert err.strip() == "error: this recipe failed its checks"
+    assert get_recipe(1, 1)["state"] == "proposed"
+    code, out, _ = _run(capsys, "reject", "--site", "1", "--version", "1", "--owner", "owner-a")
+    assert code == 0
+    assert "is rejected" in out
 
 
 def test_approve_then_collect_then_pull(cli: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:

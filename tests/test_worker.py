@@ -180,7 +180,7 @@ def test_a_sample_task_end_to_end(db: str, monkeypatch: pytest.MonkeyPatch) -> N
 
     task = get_task(task_id)
     assert task["state"] == "done", task["error"]
-    assert task["result"] == {"version": row["version"], "jobs": 3}
+    assert task["result"] == {"version": row["version"], "jobs": 5}
     assert get_recipe(site_id, row["version"])["sample"] is not None
 
 

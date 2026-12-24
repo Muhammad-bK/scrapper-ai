@@ -24,7 +24,7 @@ from src.logsafe import scrub
 from src.migrate import migrate
 from src.models import Criteria, Limits, RecipeOrigin
 from src.recipe_io import load_recipe_file
-from src.recipes import decide_recipe, get_recipe, save_recipe
+from src.recipes import decide_recipe, failed_checks, get_recipe, save_recipe
 from src.runs import get_run
 from src.sample import sample_recipe
 from src.sites import create_site, create_watch, get_site
@@ -150,6 +150,8 @@ def approve(args: argparse.Namespace) -> int:
     # Approval needs a stored sample (SDD 12.9), as in the API. decide_recipe does not check it.
     if row["sample"] is None:
         raise ValueError("the sample is not ready yet; run `sample` first")
+    if failed_checks(row):
+        raise ValueError("this recipe failed its checks")
     decided = decide_recipe(args.site, args.version, True, args.owner)
     print(f"recipe version {decided['version']} is active")
     return 0

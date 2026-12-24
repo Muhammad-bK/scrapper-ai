@@ -1,4 +1,4 @@
-"""Loading, reading and deciding on a recipe through the API (ticket T-301, SDD 10.1, 10.3, 12.9)."""
+"""Loading, reading and deciding on a recipe through the API (tickets T-301, T-407; SDD 10.1, 10.3, 12.9)."""
 
 from collections.abc import Iterator
 from typing import Any
@@ -11,9 +11,10 @@ from src.api import app
 from src.config import reset_settings_cache
 from src.models import Criteria
 from src.recipes import get_recipe, store_sample
+from src.sample import sample_recipe
 from src.sites import create_site, create_watch
 from src.tasks import complete, get_task, open_task
-from tests.fixture_sites import FIXTURES
+from tests.fixture_sites import FIXTURES, fixture_fetcher
 
 HOST = "careers.example.test"
 TOKEN = "test-token"
@@ -243,6 +244,57 @@ def test_approving_after_the_sample_activates_and_queues_a_collection(
         "message": "This recipe is not waiting for a decision.",
         "details": [],
     }
+
+
+def _sample_with_checks(site_id: int, version: int) -> None:
+    """Close the sample task and run the real sample, with its checks, on the fixture pages."""
+    task = open_task(site_id, "sample")
+    complete(task["id"], {"version": version})
+    sample_recipe(site_id, version, fixture_fetcher("simple_html"))
+
+
+def _wrong_anchor_recipe() -> dict[str, Any]:
+    recipe = _recipe()
+    recipe["listing"]["anchors"] = [{"css": "table#nowhere"}]
+    return recipe
+
+
+def test_a_recipe_that_failed_its_checks_cannot_be_approved(client: TestClient, site_id: int) -> None:
+    _load(client, site_id, recipe=_wrong_anchor_recipe())
+    _sample_with_checks(site_id, 1)
+    assert get_recipe(site_id, 1)["validation"]["passed"] is False
+
+    response = _decide(client, site_id, 1, approve=True)
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "error": "conflict",
+        "message": "This recipe failed its checks and cannot be approved.",
+        "details": [],
+    }
+    assert get_recipe(site_id, 1)["state"] == "proposed"
+    assert open_task(site_id, "collect") is None
+
+
+def test_a_recipe_that_failed_its_checks_can_be_rejected(client: TestClient, site_id: int) -> None:
+    _load(client, site_id, recipe=_wrong_anchor_recipe())
+    _sample_with_checks(site_id, 1)
+
+    response = _decide(client, site_id, 1, approve=False)
+
+    assert response.status_code == 200
+    assert response.json()["state"] == "rejected"
+
+
+def test_a_recipe_that_passed_its_checks_is_approved_and_proven(client: TestClient, site_id: int) -> None:
+    _load(client, site_id)
+    _sample_with_checks(site_id, 1)
+
+    response = _decide(client, site_id, 1, approve=True)
+
+    assert response.status_code == 200
+    assert response.json()["state"] == "active"
+    assert get_recipe(site_id, 1)["proven"] is True
 
 
 def test_rejecting_a_fresh_version(client: TestClient, site_id: int) -> None:

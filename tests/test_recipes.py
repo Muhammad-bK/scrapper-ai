@@ -1,4 +1,4 @@
-"""Recipe versions and decisions (ticket T-203)."""
+"""Recipe versions and decisions (tickets T-203 and T-407)."""
 
 from concurrent.futures import ThreadPoolExecutor
 
@@ -8,6 +8,7 @@ from src.db import connection
 from src.models import Recipe, RecipeOrigin, SiteState
 from src.recipes import (
     decide_recipe,
+    failed_checks,
     get_active_recipe,
     get_recipe,
     recipe_from_row,
@@ -248,3 +249,35 @@ def test_a_stored_sample_reads_back(site_id: int) -> None:
 def test_store_sample_for_an_unknown_recipe_raises(db: str) -> None:
     with pytest.raises(ValueError, match="recipe not found"):
         store_sample(999, {})
+
+
+@pytest.mark.parametrize(
+    ("validation", "proven"),
+    [
+        (None, True),
+        ({"passed": True, "unproven": False}, True),
+        ({"passed": True, "unproven": True}, False),
+    ],
+)
+def test_approval_is_proven_unless_the_checks_found_only_the_empty_marker(
+    site_id: int, validation: dict | None, proven: bool
+) -> None:
+    row = _save(site_id)
+    store_sample(row["id"], {"jobs": []}, validation)
+    decided = decide_recipe(site_id, 1, True, "u1")
+    assert (decided["state"], decided["proven"]) == ("active", proven)
+
+
+@pytest.mark.parametrize(
+    ("validation", "failed"),
+    [
+        (None, False),
+        ({"passed": True, "unproven": False}, False),
+        ({"passed": True, "unproven": True}, False),
+        ({"passed": False, "unproven": False}, True),
+    ],
+)
+def test_failed_checks_reads_the_stored_report(site_id: int, validation: dict | None, failed: bool) -> None:
+    row = _save(site_id)
+    store_sample(row["id"], {"jobs": []}, validation)
+    assert failed_checks(get_recipe(site_id, 1)) is failed

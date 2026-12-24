@@ -155,7 +155,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | [T-404](T-404-page-view.md) | Page view for the AI | T-111, T-110, T-109 | Medium | — | done |
 | [T-405](T-405-site-assessment.md) | Site assessment | T-108, T-113, T-202, E-01 | Medium | — | done |
 | [T-406](T-406-recipe-checks.md) | Recipe checks | T-115, T-109 | Large | — | done |
-| [T-407](T-407-sample-uses-checks.md) | The sample uses the checks | T-406, T-211, T-301, T-304 | Medium | — | todo |
+| [T-407](T-407-sample-uses-checks.md) | The sample uses the checks | T-406, T-211, T-301, T-304 | Medium | — | done |
 | [T-408](T-408-plain-analysis.md) | Plain analysis | T-405, T-406 | Medium | — | done |
 | [T-409](T-409-ai-policy.md) | Policy code for AI answers | T-101, T-103 | Small | — | done |
 | [T-410](T-410-ai-prompt.md) | Building the prompt | T-404, T-409, T-102 | Medium | — | done |

@@ -1,4 +1,4 @@
-"""The sample run (ticket T-211)."""
+"""The sample run (tickets T-211 and T-407): every sample comes with a check report."""
 
 import pytest
 from fixture_sites import FIXTURES, fixture_fetcher, fixture_recipe
@@ -8,11 +8,13 @@ from src.db import connection
 from src.fetch import RecordedFetcher
 from src.models import Recipe, RecipeOrigin
 from src.recipes import decide_recipe, get_recipe, save_recipe
-from src.sample import SAMPLE_JOBS, sample_recipe
+from src.sample import sample_recipe, store_validated
 from src.sites import create_site
+from src.validate import CHECK_LIMITS, SAMPLE_SIZE, Check, ValidationReport
 
 HOST = "careers.example.test"
 LIST_URL = f"https://{HOST}/jobs?page=1"
+LIST_URL_2 = f"https://{HOST}/jobs?page=2"
 
 
 def _save(recipe: Recipe) -> tuple[int, dict]:
@@ -25,49 +27,70 @@ def _rows(query: str) -> list[dict]:
         return conn.execute(query).fetchall()
 
 
-def _list_fetcher(body: str) -> RecordedFetcher:
-    return RecordedFetcher({LIST_URL: ("text/html", body)})
-
-
 def _list_one() -> str:
     return (FIXTURES / "simple_html" / "list_1.html").read_text(encoding="utf-8")
 
 
-def test_sample_of_the_first_page(db: str) -> None:
+def _wrong_anchor() -> Recipe:
+    data = fixture_recipe("simple_html").model_dump(mode="json")
+    data["listing"]["anchors"] = [{"css": "table#nowhere"}]
+    return Recipe.model_validate(data)
+
+
+def test_sample_runs_the_checks(db: str) -> None:
     site_id, row = _save(fixture_recipe("simple_html"))
     fetcher = fixture_fetcher("simple_html")
 
     sample = sample_recipe(site_id, row["version"], fetcher)
 
-    assert len(sample["jobs"]) == 3
+    # The checks read two list pages, so the jobs of both are in the sample.
+    assert len(sample["jobs"]) == 5
     assert sample["summary"] == {
         "jobs_on_first_page": 3,
-        "dropped": 0,
         "site_count": 5,
+        "dropped": 0,
+        "full_descriptions": 4,
         "anchors_ok": True,
         "empty_marker_seen": False,
-        "full_descriptions": 3,
         "problems": [],
     }
     assert all(len(job["description"]) <= 500 for job in sample["jobs"])
     assert sample["jobs"][0]["title"] == "Working Student Backend Development"
-    assert fetcher.requested == [LIST_URL, *(f"https://{HOST}/job/{n}" for n in (101, 102, 103))]
+    assert fetcher.requested == [
+        LIST_URL,
+        LIST_URL_2,
+        *(f"https://{HOST}/job/{n}" for n in (101, 102, 103, 104, 105)),
+    ]
     roles = _rows("SELECT recipe_id, role FROM recorded_pages ORDER BY id")
     assert [(page["recipe_id"], page["role"]) for page in roles] == [
         (row["id"], "list"),
-        (row["id"], "detail"),
-        (row["id"], "detail"),
-        (row["id"], "detail"),
+        (row["id"], "list"),
+        *[(row["id"], "detail")] * 5,
     ]
     [run] = _rows("SELECT * FROM runs")
-    assert (run["kind"], run["outcome"], run["recipe_id"]) == ("sample", "results", row["id"])
-    assert (run["pages"], run["requests"]) == (1, 4)
+    assert (run["kind"], run["outcome"], run["reason"], run["recipe_id"]) == (
+        "sample", "results", "none", row["id"],
+    )
+    assert (run["pages"], run["requests"]) == (2, 7)
     assert run["bytes"] > 0
     assert _rows("SELECT * FROM vacancies") == []
-    assert get_recipe(site_id, row["version"])["sample"] == sample
+    stored = get_recipe(site_id, row["version"])
+    assert stored["sample"] == sample
+    assert stored["validation"]["passed"] is True
+    assert stored["validation"]["unproven"] is False
+    assert [check["name"] for check in stored["validation"]["checks"]][0] == "hosts"
 
 
-def test_site_with_no_jobs_today(db: str) -> None:
+def test_a_passing_recipe_is_approved_and_proven(db: str) -> None:
+    site_id, row = _save(fixture_recipe("simple_html"))
+    sample_recipe(site_id, row["version"], fixture_fetcher("simple_html"))
+
+    decided = decide_recipe(site_id, row["version"], True, "owner-1")
+
+    assert (decided["state"], decided["proven"]) == ("active", True)
+
+
+def test_site_with_no_jobs_today_is_unproven(db: str) -> None:
     site_id, row = _save(fixture_recipe("empty_site"))
 
     sample = sample_recipe(site_id, row["version"], fixture_fetcher("empty_site"))
@@ -75,20 +98,26 @@ def test_site_with_no_jobs_today(db: str) -> None:
     assert sample["jobs"] == []
     assert sample["summary"]["empty_marker_seen"] is True
     assert sample["summary"]["problems"] == []
-    assert _rows("SELECT outcome FROM runs") == [{"outcome": "successful_empty"}]
+    assert _rows("SELECT outcome, reason FROM runs") == [{"outcome": "successful_empty", "reason": "none"}]
+    validation = get_recipe(site_id, row["version"])["validation"]
+    assert (validation["passed"], validation["unproven"]) == (True, True)
+
+    decided = decide_recipe(site_id, row["version"], True, "owner-1")
+
+    assert (decided["state"], decided["proven"]) == ("active", False)
 
 
-def test_missing_anchor(db: str) -> None:
-    recipe = fixture_recipe("simple_html")
-    site_id, row = _save(recipe)
-    body = _list_one().replace('id="results"', 'id="other"')
+def test_wrong_anchor_fails_the_checks(db: str) -> None:
+    site_id, row = _save(_wrong_anchor())
 
-    sample = sample_recipe(site_id, row["version"], _list_fetcher(body))
+    sample = sample_recipe(site_id, row["version"], fixture_fetcher("simple_html"))
 
+    assert sample["jobs"] == []
     assert sample["summary"]["anchors_ok"] is False
-    assert sample["summary"]["problems"] == ["An anchor is missing on the list page."]
+    assert any("anchor" in problem for problem in sample["summary"]["problems"])
+    assert get_recipe(site_id, row["version"])["validation"]["passed"] is False
     assert _rows("SELECT outcome, reason FROM runs") == [
-        {"outcome": "total_failure", "reason": "structure_changed"}
+        {"outcome": "total_failure", "reason": "validation_failed"}
     ]
 
 
@@ -98,8 +127,10 @@ def test_list_page_that_cannot_be_read(db: str) -> None:
     sample = sample_recipe(site_id, row["version"], RecordedFetcher({}))
 
     [problem] = sample["summary"]["problems"]
-    assert problem.startswith("The list page could not be read: structure_changed")
-    assert _rows("SELECT outcome FROM runs") == [{"outcome": "total_failure"}]
+    assert problem.startswith("The first list page could not be read")
+    assert _rows("SELECT outcome, reason FROM runs") == [
+        {"outcome": "total_failure", "reason": "validation_failed"}
+    ]
     assert _rows("SELECT * FROM recorded_pages") == []
 
 
@@ -112,7 +143,9 @@ def test_row_without_link_text(db: str) -> None:
     sample = sample_recipe(site_id, row["version"], fetcher)
 
     assert sample["summary"]["dropped"] == 1
-    assert sample["summary"]["problems"] == ["Items with no title or no URL: 1."]
+    problems = sample["summary"]["problems"]
+    assert problems[0].startswith("1 of 5 items have no title or no URL")
+    assert get_recipe(site_id, row["version"])["validation"]["passed"] is False
 
 
 def test_only_the_first_jobs_are_sampled_and_long_text_is_cut(db: str) -> None:
@@ -121,7 +154,8 @@ def test_only_the_first_jobs_are_sampled_and_long_text_is_cut(db: str) -> None:
         f'<tr class="job-row"><td><a class="job-link" href="/job/{n}">Job {n}</a></td></tr>'
         for n in range(1, 13)
     )
-    pages = {LIST_URL: ("text/html", f'<table id="results">{rows}</table>')}
+    list_page = f'<span class="total">12 jobs</span><table id="results">{rows}</table>'
+    pages = {LIST_URL: ("text/html", list_page)}
     for n in range(1, 13):
         # The first job page has a short description, the others a long one.
         text = "short" if n == 1 else "word " * 200
@@ -130,15 +164,65 @@ def test_only_the_first_jobs_are_sampled_and_long_text_is_cut(db: str) -> None:
 
     sample = sample_recipe(site_id, row["version"], fetcher)
 
-    assert len(sample["jobs"]) == SAMPLE_JOBS
-    assert len(fetcher.requested) == 1 + SAMPLE_JOBS
+    assert len(sample["jobs"]) == SAMPLE_SIZE
+    detail_requests = [url for url in fetcher.requested if "/job/" in url]
+    assert detail_requests == [f"https://{HOST}/job/{n}" for n in range(1, 6)]
     assert len(sample["jobs"][1]["description"]) == 500
     assert sample["summary"]["jobs_on_first_page"] == 12
-    assert sample["summary"]["full_descriptions"] == SAMPLE_JOBS - 1
-    assert sample["summary"]["problems"] == ["Sampled jobs with no full description: 1."]
+    assert sample["summary"]["full_descriptions"] == 4
+    assert sample["summary"]["problems"] == []
+    roles = [page["role"] for page in _rows("SELECT role FROM recorded_pages ORDER BY id")]
+    assert roles == ["list"] + ["detail"] * 5
 
 
-def test_without_a_fetcher_the_live_one_gets_the_site_and_the_sample_limits(
+def test_store_validated_writes_the_sample_the_report_and_the_pages(db: str) -> None:
+    _site_id, row = _save(fixture_recipe("simple_html"))
+    report = ValidationReport(
+        passed=False,
+        unproven=False,
+        checks=[
+            Check(name="anchors", passed=True, detail="Every anchor is on the first list page."),
+            Check(name="details", passed=False, detail="0 of 2 sampled jobs have a description."),
+        ],
+        sample=[{"title": "Invented Job", "url": f"https://{HOST}/job/1"}],
+        jobs_on_first_page=1,
+        site_count=None,
+        dropped=0,
+        full_descriptions=0,
+        list_pages=1,
+    )
+    pages = [
+        (LIST_URL, "text/html", "<p>list</p>"),
+        (f"https://{HOST}/job/1", "text/html", "<p>one</p>"),
+        (f"https://{HOST}/job/2", "text/html", "<p>two</p>"),
+    ]
+
+    sample = store_validated(row, report, pages)
+
+    assert sample == {
+        "jobs": report.sample,
+        "summary": {
+            "jobs_on_first_page": 1,
+            "site_count": None,
+            "dropped": 0,
+            "full_descriptions": 0,
+            "anchors_ok": True,
+            "empty_marker_seen": False,
+            "problems": ["0 of 2 sampled jobs have a description."],
+        },
+    }
+    stored = get_recipe(row["site_id"], row["version"])
+    assert stored["sample"] == sample
+    assert stored["validation"] == report.model_dump(mode="json")
+    recorded = _rows("SELECT recipe_id, role FROM recorded_pages ORDER BY id")
+    assert [(page["recipe_id"], page["role"]) for page in recorded] == [
+        (row["id"], "list"),
+        (row["id"], "detail"),
+        (row["id"], "detail"),
+    ]
+
+
+def test_without_a_fetcher_the_live_one_gets_the_site_and_the_check_limits(
     db: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     site_id, row = _save(fixture_recipe("simple_html"))
@@ -152,8 +236,9 @@ def test_without_a_fetcher_the_live_one_gets_the_site_and_the_sample_limits(
 
     sample_recipe(site_id, row["version"])
 
-    limits = {"max_pages": 1, "max_requests": 15, "max_megabytes": 20, "max_seconds": 120}
-    assert built == [(site_id, [HOST], limits)]
+    assert built == [(site_id, [HOST], CHECK_LIMITS.model_dump())]
+    [run] = _rows("SELECT pages, requests FROM runs")
+    assert (run["pages"], run["requests"]) == (2, 7)
 
 
 def test_active_recipe_is_not_sampled(db: str) -> None:

@@ -66,6 +66,12 @@ def store_sample(recipe_id: int, sample: dict, validation: dict | None = None) -
             raise ValueError("recipe not found")
 
 
+def failed_checks(row: dict) -> bool:
+    """True when the recipe has a stored check report that did not pass. Such a recipe is not approved."""
+    validation = row["validation"]
+    return validation is not None and validation.get("passed") is False
+
+
 def decide_recipe(site_id: int, version: int, approve: bool, owner_id: str) -> dict:
     """Approve or reject a proposed version and return its row."""
     _check_owner_id(owner_id)
@@ -88,12 +94,15 @@ def _approve(conn: psycopg.Connection, recipe: dict, owner_id: str) -> dict:
         "UPDATE recipes SET state = %s WHERE site_id = %s AND state = %s",
         (RecipeState.SUPERSEDED, site_id, RecipeState.ACTIVE),
     )
+    # A recipe whose checks found no job, only the empty marker, has never extracted a real job (12.8).
+    validation = recipe["validation"]
+    proven = not (validation is not None and validation.get("unproven") is True)
     row = conn.execute(
         """
-        UPDATE recipes SET state = %s, proven = true, decided_at = now(), decided_by = %s
+        UPDATE recipes SET state = %s, proven = %s, decided_at = now(), decided_by = %s
         WHERE id = %s RETURNING *
         """,
-        (RecipeState.ACTIVE, owner_id, recipe["id"]),
+        (RecipeState.ACTIVE, proven, owner_id, recipe["id"]),
     ).fetchone()
     _move_site(conn, site_id, SiteState.ACTIVE)
     conn.execute(

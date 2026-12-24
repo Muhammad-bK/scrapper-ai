@@ -1291,7 +1291,7 @@
     },
     "/v1/sites/{site_id}/recipes/{version}/decision": {
       "post": {
-        "description": "Approve or reject a proposed version (SET-2). Approval needs a stored sample (SDD 12.9).",
+        "description": "Approve or reject a proposed version (SET-2).\n\nApproval needs a stored sample whose checks did not fail (SDD 12.9). Rejecting is always allowed.",
         "operationId": "decide_v1_sites__site_id__recipes__version__decision_post",
         "parameters": [
           {
