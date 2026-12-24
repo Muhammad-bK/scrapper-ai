@@ -67,7 +67,7 @@ In all of these `supported` is false.
 8. `supported = not needs_login and not needs_browser`. Reasons: "The page needs a login." and "The page shows its jobs only with a browser. Release 1 reads plain pages only."
 
 **`assess_site`:**
-1. Load the site. Build a `LiveFetcher` when none is given, with `Limits(max_pages=1, max_requests=2, max_megabytes=10, max_seconds=60)`.
+1. Load the site. Build a `LiveFetcher` when none is given, with `Limits(max_pages=1, max_requests=7, max_megabytes=10, max_seconds=60)`. (Changed during implementation from `max_requests=2`: robots.txt and each redirect hop count as requests, so with 2 a redirect could never be reported, SDD 12.2.)
 2. Fetch the site's URL once. Catch `FetchError`.
 3. Read the cached robots.txt body for the host with `load_cached`.
 4. `assess_page(...)`.
@@ -98,9 +98,9 @@ The assessment makes one page request. The fetcher makes the robots.txt request 
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_assess.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] `src/assess.py` does not import `src.llm`
+- [x] `uv run pytest tests/test_assess.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] `src/assess.py` does not import `src.llm`
 
 ## Not in this ticket
 
