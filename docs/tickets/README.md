@@ -174,7 +174,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | [T-501](T-501-fetch-retries.md) | Retries in the fetcher | T-108 | Medium | — | done |
 | [T-502](T-502-scheduler.md) | Scheduler | T-212, T-207 | Medium | — | todo |
 | [T-503](T-503-failure-streak.md) | Failure streak | T-502 | Small | — | todo |
-| [T-504](T-504-change-flags.md) | Change flags | T-206, T-208 | Medium | — | todo |
+| [T-504](T-504-change-flags.md) | Change flags | T-206, T-208 | Medium | — | done |
 | [T-505](T-505-closing-and-return.md) | Closing and return | T-504, T-207 | Medium | — | todo |
 | [T-506](T-506-weekly-reread.md) | Weekly re-read | T-504 | Small | — | todo |
 | [T-507](T-507-retention.md) | Retention | T-505, T-502 | Medium | — | todo |

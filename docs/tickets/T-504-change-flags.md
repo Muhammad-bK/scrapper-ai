@@ -71,8 +71,8 @@ With the `db` fixture:
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_change_flags.py tests/test_vacancies_apply.py tests/test_vacancies_pull.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_change_flags.py tests/test_vacancies_apply.py tests/test_vacancies_pull.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 

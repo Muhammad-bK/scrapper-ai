@@ -12,10 +12,14 @@ from pydantic import BaseModel
 from src.config import get_settings
 from src.db import connection
 from src.identity import canonical_url
-from src.models import DetailState, KeyStrength, VacancyEvent
+from src.models import DetailState, KeyStrength, VacancyEvent, VacancyStatus
 from src.runs import RunCounts
 
 CHANGE_SEQ_LOCK = 724100
+
+# The only fields whose change Job Engine is told about (SDD 13.1). Field and column names are the same.
+WATCHED_FIELDS = ("title", "location", "employment_type", "pay", "closes_at")
+_LIST_WATCHED_FIELDS = ("title", "location")
 
 # Field name -> column name. `company` and `canonical_url` are handled on their own.
 _FIELD_COLUMNS = {
@@ -106,6 +110,38 @@ def _check(seen: list[SeenJob]) -> None:
             raise ValueError("a seen job needs a title and a URL")
 
 
+def _squash(value: str | None) -> str:
+    return " ".join((value or "").split())
+
+
+def changed_watched_fields(stored: dict, new_fields: dict[str, str], detail_read: bool) -> list[str]:
+    """The watched fields that really changed, in the order of `WATCHED_FIELDS` (SDD 13.1).
+
+    Both values must be present. Without a detail read only `title` and `location` are compared.
+    """
+    changed = []
+    for name in WATCHED_FIELDS:
+        if not detail_read and name not in _LIST_WATCHED_FIELDS:
+            continue
+        old, new = _squash(stored.get(name)), _squash(new_fields.get(name))
+        if old and new and old != new:
+            changed.append(name)
+    return changed
+
+
+def _keep_unread(values: dict[str, object], stored: dict, list_fingerprint: str) -> None:
+    """Drop the watched values this run cannot vouch for, so the stored ones stay.
+
+    For a full vacancy seen without a detail read, that is every watched field outside the list pair:
+    writing it quietly would hide the change from the next detail read. With the same list fingerprint
+    the list shows nothing new either, and a list spelling must not replace the job page's one.
+    """
+    same_list = stored["list_fingerprint"] == list_fingerprint
+    for name in WATCHED_FIELDS:
+        if stored[name] and (same_list or name not in _LIST_WATCHED_FIELDS):
+            values.pop(name, None)
+
+
 def _insert(
     conn: psycopg.Connection,
     *,
@@ -145,13 +181,16 @@ def _update(
     job: SeenJob,
     state: DetailState,
     now: datetime,
-) -> bool:
-    """Refresh a known vacancy. Returns True when it took a new `change_seq` as a new vacancy."""
+) -> VacancyEvent | None:
+    """Refresh a known vacancy. Returns the event when it took a new `change_seq`, else None."""
+    detail_read = job.detail_fetched and job.detail_ok
     values: dict[str, object]
-    if job.detail_fetched and job.detail_ok:
+    if detail_read:
         values = {**_all_field_values(job.fields, company_default), "detail_fetched_at": now}
     else:
         values = dict(_list_field_values(job.fields))
+        if stored["detail_state"] == DetailState.FULL:
+            _keep_unread(values, stored, job.list_fingerprint)
     values.update(
         key_strength=KeyStrength(job.key_strength),
         list_fingerprint=job.list_fingerprint,
@@ -160,14 +199,26 @@ def _update(
         missed_runs=0,
         recipe_version=recipe_version,
     )
+    event = None
+    changed: list[str] = []
+    if stored["detail_state"] != DetailState.FULL:
+        # Never delivered, so there is nothing to flag: when it becomes full it is new (VAC-3).
+        if state == DetailState.FULL:
+            event = VacancyEvent.NEW
+    elif stored["status"] == VacancyStatus.OPEN:
+        # Without a detail read, an unchanged list has nothing new to compare (see `_keep_unread`).
+        nothing_read = not detail_read and stored["list_fingerprint"] == job.list_fingerprint
+        changed = changed_watched_fields(stored, {} if nothing_read else job.fields, detail_read)
+        if changed:
+            event = VacancyEvent.CHANGED
+            values["changed_fields"] = changed
     assignments = [f"{name} = %({name})s" for name in values]
-    became_full = stored["detail_state"] != DetailState.FULL and state == DetailState.FULL
-    if became_full:
-        values["last_event"] = VacancyEvent.NEW
+    if event is not None:
+        values["last_event"] = event
         assignments += ["last_event = %(last_event)s", "change_seq = nextval('vacancy_change_seq')"]
     values["id"] = stored["id"]
     conn.execute(f"UPDATE vacancies SET {', '.join(assignments)} WHERE id = %(id)s", values)
-    return became_full
+    return event
 
 
 def apply_run_results(
@@ -182,11 +233,12 @@ def apply_run_results(
 ) -> RunCounts:
     """Write one run's jobs into `vacancies` in one transaction (SDD 8.6). Applying it twice changes nothing.
 
-    It never closes a vacancy and never flags a change; those come with the life cycle rules (SDD 13).
+    A watched change of a full, open vacancy is flagged (SDD 13.1). It never closes a vacancy; that
+    comes with the closing rules (SDD 13.2).
     """
     _check(seen)
     min_chars = get_settings().scraper_min_description_chars
-    new = incomplete = 0
+    new = changed = incomplete = 0
     with connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (CHANGE_SEQ_LOCK,))
         known = _known(conn, site_id)
@@ -207,14 +259,16 @@ def apply_run_results(
                     now=now,
                 )
                 new += 1
-            elif _update(
-                conn,
-                stored=stored,
-                recipe_version=recipe_version,
-                company_default=company_default,
-                job=job,
-                state=state,
-                now=now,
-            ):
-                new += 1
-    return RunCounts(seen=len(seen) + dropped, new=new, incomplete=incomplete + dropped)
+            else:
+                event = _update(
+                    conn,
+                    stored=stored,
+                    recipe_version=recipe_version,
+                    company_default=company_default,
+                    job=job,
+                    state=state,
+                    now=now,
+                )
+                new += event == VacancyEvent.NEW
+                changed += event == VacancyEvent.CHANGED
+    return RunCounts(seen=len(seen) + dropped, new=new, changed=changed, incomplete=incomplete + dropped)
