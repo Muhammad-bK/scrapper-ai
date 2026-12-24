@@ -72,7 +72,7 @@ Release 1 is all nine rows. Work goes top to bottom, except that the experiment 
 
 | ID | Milestone | Stage | Depends on | State and starting evidence | Work remaining and exit evidence |
 | --- | --- | --- | --- | --- | --- |
-| M0 | Foundation | S1 | — | Not started. The repository holds documents only | T-001 to T-008. Exit: `uv run pytest` passes and the `checks` workflow is green |
+| M0 | Foundation | S1 | — | **Done** (2026-12-25). T-001 to T-008 merged. `uv run pytest`: 424 passed, 8 skipped (modules not built yet), 1 deselected (`paid`). The `checks` workflow is green on GitHub (run 51666646516) and failed on a deliberate failing test on a temporary branch | None |
 | M1 | Engine core | S1 | M0 | Not started. The address-pinning mechanism was tried by hand and works | T-101 to T-116. Exit: the hostile-page suite passes |
 | M2 | Collection and vacancies | S1 | M1 | Not started | T-201 to T-212. Exit: a fixture site is collected, filtered and pulled in tests |
 | M3 | Stage S1 complete | S1 | M2 | Not started | T-301 to T-308. Exit: `verify_s1.py` passes, and `docs/evidence/S1-reference-site.md` shows the collected count equal to the site's count |
