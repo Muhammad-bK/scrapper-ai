@@ -64,9 +64,9 @@ With the `db` fixture. Call `main([...])` and read the output with `capsys`. Pat
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_cli.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] `uv run python -m src.cli --help` lists every command with a one-line description
+- [x] `uv run pytest tests/test_cli.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] `uv run python -m src.cli --help` lists every command with a one-line description
 
 ## Not in this ticket
 
