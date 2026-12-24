@@ -73,9 +73,9 @@ API:
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_worker.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] `uv run python -m src.worker` starts and stops cleanly with Ctrl-C
+- [x] `uv run pytest tests/test_worker.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] `uv run python -m src.worker` starts and stops cleanly with Ctrl-C
 
 ## Not in this ticket
 

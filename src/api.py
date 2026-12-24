@@ -3,7 +3,8 @@
 Start it with `uv run uvicorn src.api:app --host 127.0.0.1 --port 8100`.
 """
 
-from contextlib import AbstractAsyncContextManager, nullcontext
+from collections.abc import Awaitable
+from contextlib import AbstractAsyncContextManager, AsyncExitStack, nullcontext
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, Query, Request
@@ -20,12 +21,14 @@ from src.api_models import (
     RecipeOut,
 )
 from src.auth import require_service_token
+from src.config import get_settings
 from src.migrate import migrate
 from src.models import RecipeOrigin, RecipeState, TaskKind
 from src.recipe_io import parse_recipe, recipe_errors
 from src.recipes import decide_recipe, get_recipe, save_recipe
 from src.sites import get_site, owner_watches_site
 from src.tasks import enqueue, open_task
+from src.worker import start_in_background, stop_background
 
 VERSION = "0.1.0"
 
@@ -38,11 +41,28 @@ _MAX_DETAIL_CHARS = 300
 _NOT_WAITING = "This recipe is not waiting for a decision."
 
 
-# Starlette calls the lifespan once, before the first request, and needs an async context manager back.
-# The migration runs here as plain code; `nullcontext` gives Starlette its context manager with no async code.
+class _ShutdownSteps(AsyncExitStack):
+    """The context manager the lifespan hands Starlette: leaving it runs the plain callbacks pushed on it.
+
+    Starlette merges whatever entering it gives into the app state, so entering must give None, not the
+    stack itself. `__aenter__` is a plain method that returns nullcontext's awaitable of None, so the
+    service still has no async code of its own (AGENTS.md).
+    """
+
+    def __aenter__(self) -> Awaitable[None]:
+        return nullcontext().__aenter__()
+
+
+# Starlette calls the lifespan once at start-up, before the first request, and enters what it returns;
+# it leaves it at shut-down. Start-up runs here as plain code: the migration, then the worker threads,
+# whose stop is pushed as a plain callback that Starlette's `async with` runs at shut-down.
 def lifespan(app: FastAPI) -> AbstractAsyncContextManager[None]:
     migrate()
-    return nullcontext()
+    shutdown = _ShutdownSteps()
+    if get_settings().scraper_run_worker:
+        threads, stop = start_in_background()
+        shutdown.callback(stop_background, threads, stop)
+    return shutdown
 
 
 # The documentation pages are off, so /health is the only path that answers without a token.

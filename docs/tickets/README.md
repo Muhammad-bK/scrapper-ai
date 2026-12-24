@@ -118,7 +118,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | [T-209](T-209-task-queue.md) | Task queue | T-004, T-005, T-006 | Medium | — | done |
 | [T-210](T-210-recorded-pages-store.md) | Recorded pages store | T-203, T-109, T-114 | Medium | — | done |
 | [T-211](T-211-sample-run.md) | Sample run | T-115, T-203, T-204, T-210 | Medium | — | done |
-| [T-212](T-212-worker.md) | Worker | T-209, T-207, T-211, T-007 | Medium | — | todo |
+| [T-212](T-212-worker.md) | Worker | T-209, T-207, T-211, T-007 | Medium | — | done |
 
 ### Milestone 3 · Stage S1 complete
 
