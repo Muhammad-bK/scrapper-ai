@@ -162,7 +162,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | [T-411](T-411-ai-setup-loop.md) | AI set-up loop | T-402, T-403, T-406, T-409, T-410 | Large | — | done |
 | [T-412](T-412-setup-flow.md) | Set-up flow | T-405, T-407, T-408, T-411, T-212 | Large | — | done |
 | [T-413](T-413-api-register-site.md) | API: register a site | T-412, T-305 | Medium | — | done |
-| [T-414](T-414-api-setup.md) | API: start set-up and read an attempt | T-413 | Small | — | todo |
+| [T-414](T-414-api-setup.md) | API: start set-up and read an attempt | T-413 | Small | — | done |
 | [T-415](T-415-unproven-recipes.md) | Unproven recipes | T-407, T-207 | Medium | — | done |
 | [T-416](T-416-verify-s2.md) | Stage S2 check script | T-414, T-415 | Medium | — | todo |
 | [T-417](T-417-live-s2-acceptance.md) | Live acceptance of stage S2 | T-416, E-07 | Small | Network and owner | todo |

@@ -5,6 +5,7 @@ Start it with `uv run uvicorn src.api:app --host 127.0.0.1 --port 8100`.
 
 from collections.abc import Awaitable
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, nullcontext
+from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, Query, Request, Response
@@ -14,6 +15,7 @@ from starlette.exceptions import HTTPException
 
 from src.api_models import (
     ApiError,
+    AttemptOut,
     DecisionOut,
     DecisionRequest,
     LoadRecipeRequest,
@@ -24,16 +26,22 @@ from src.api_models import (
     RegisterSiteOut,
     RegisterSiteRequest,
     RunOut,
+    SetupOfferOut,
+    StartSetupOut,
+    StartSetupRequest,
     TaskOut,
 )
 from src.auth import require_service_token
+from src.budget import attempt_spent, month_totals, price_for
 from src.config import get_settings
+from src.db import connection
 from src.delivery import pull
 from src.migrate import migrate
-from src.models import RecipeOrigin, RecipeState, TaskKind
+from src.models import RecipeOrigin, RecipeState, SiteState, TaskKind
 from src.recipe_io import parse_recipe, recipe_errors
 from src.recipes import decide_recipe, failed_checks, get_active_recipe, get_recipe, save_recipe
 from src.runs import get_run
+from src.setup_flow import start_setup
 from src.sites import get_site, owner_watches_site, register_site
 from src.tasks import enqueue, get_task, open_task
 from src.worker import start_in_background, stop_background
@@ -47,6 +55,7 @@ _ERRORS = {
 _OTHER_ERROR = ("invalid_request", "The request is not valid.")
 _MAX_DETAIL_CHARS = 300
 _NOT_WAITING = "This recipe is not waiting for a decision."
+_ABOVE_CAP = "The maximum cost is above the limit per attempt."
 
 
 class _ShutdownSteps(AsyncExitStack):
@@ -239,6 +248,76 @@ def start_collection(site_id: int, body: OwnerRequest) -> dict[str, int]:
     if task_id is None:
         raise ApiError(409, "conflict", "A collection is already queued for this site.")
     return {"task_id": task_id}
+
+
+def _why_no_setup(site: dict, site_month_left: Decimal, total_month_left: Decimal) -> str | None:
+    """The plain reason a set-up cannot start now, or None when it can."""
+    if site["state"] == SiteState.SETTING_UP:
+        return "A set-up is already running for this site."
+    if site["state"] != SiteState.REGISTERED:
+        return f"Set-up cannot start while the site is in the state '{site['state']}'."
+    if (site["assessment"] or {}).get("supported") is not True:
+        return "The site has not been assessed as supported."
+    if price_for(get_settings().llm_model) is None:
+        return "The price of the AI model is not set, so set-up cannot start."
+    if site_month_left <= 0:
+        return "This site's AI budget for the month is used up."
+    if total_month_left <= 0:
+        return "The AI budget for the month is used up."
+    return None
+
+
+@v1.get("/sites/{site_id}/setup")
+def read_setup_offer(site_id: int, owner_id: Annotated[OwnerId, Query()]) -> SetupOfferOut:
+    """What a set-up may cost at most, and whether it can start: shown before asking permission (SET-3)."""
+    require_watch(site_id, owner_id)
+    settings = get_settings()
+    site_left = max(Decimal(0), settings.ai_cap_site_month_usd - month_totals(site_id)["spent_usd"])
+    total_left = max(Decimal(0), settings.ai_cap_total_month_usd - month_totals()["spent_usd"])
+    reason = _why_no_setup(get_site(site_id), site_left, total_left)
+    return SetupOfferOut(
+        site_id=site_id,
+        can_start=reason is None,
+        reason=reason,
+        cap_usd=settings.ai_cap_attempt_usd,
+        site_month_left_usd=site_left,
+        total_month_left_usd=total_left,
+    )
+
+
+@v1.post("/sites/{site_id}/setup", status_code=202)
+def request_setup(site_id: int, body: StartSetupRequest) -> StartSetupOut:
+    """Allow AI set-up up to the stated maximum cost and queue it (SET-3, SET-8)."""
+    require_watch(site_id, body.owner_id)
+    cap = get_settings().ai_cap_attempt_usd
+    if body.max_cost_usd > cap:
+        raise ApiError(400, "invalid_request", _ABOVE_CAP)
+    try:
+        attempt_id, task_id = start_setup(site_id, body.owner_id, body.max_cost_usd, body.hint)
+    except ValueError as exc:
+        raise ApiError(409, "conflict", str(exc)) from exc
+    return StartSetupOut(attempt_id=attempt_id, task_id=task_id, max_cost_usd=body.max_cost_usd, cap_usd=cap)
+
+
+@v1.get("/sites/{site_id}/attempts/{attempt_id}")
+def read_attempt(site_id: int, attempt_id: int, owner_id: Annotated[OwnerId, Query()]) -> AttemptOut:
+    """What one attempt tried and spent (SET-9, SET-10). The hint and who asked are never read."""
+    require_watch(site_id, owner_id)
+    with connection() as conn:
+        row = conn.execute(
+            "SELECT a.id, a.site_id, a.kind, a.state, a.max_cost_usd, a.calls, a.fetches, a.report,"
+            " a.started_at, a.finished_at, r.version AS recipe_version"
+            " FROM ai_attempts a LEFT JOIN recipes r ON r.id = a.recipe_id"
+            " WHERE a.id = %s AND a.site_id = %s",
+            (attempt_id, site_id),
+        ).fetchone()
+    if row is None:
+        raise ApiError(404, "not_found", "Not found.")
+    return AttemptOut(
+        attempt_id=row["id"],
+        spent_usd=attempt_spent(attempt_id),
+        **{key: row[key] for key in AttemptOut.model_fields if key in row},
+    )
 
 
 @v1.get("/tasks/{task_id}")

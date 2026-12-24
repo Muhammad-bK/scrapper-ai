@@ -96,3 +96,22 @@ def test_register_route() -> None:
     assert set(contract["components"]["schemas"]["RegisterSiteOut"]["properties"]) == {
         "site_id", "watch_id", "site_state", "state_reason", "already_known", "task_id",
     }  # fmt: skip
+
+
+def test_setup_routes() -> None:
+    contract = _contract()
+    paths, schemas = contract["paths"], contract["components"]["schemas"]
+    setup = paths["/v1/sites/{site_id}/setup"]
+    for operation, status, name in (
+        (setup["get"], "200", "SetupOfferOut"),
+        (setup["post"], "202", "StartSetupOut"),
+        (paths["/v1/sites/{site_id}/attempts/{attempt_id}"]["get"], "200", "AttemptOut"),
+    ):
+        schema = operation["responses"][status]["content"]["application/json"]["schema"]
+        assert schema == {"$ref": f"#/components/schemas/{name}"}
+    assert set(schemas["StartSetupRequest"]["required"]) == {"owner_id", "max_cost_usd"}
+    assert schemas["StartSetupRequest"]["additionalProperties"] is False
+    assert set(schemas["AttemptOut"]["properties"]) == {
+        "attempt_id", "site_id", "kind", "state", "max_cost_usd", "spent_usd", "calls", "fetches",
+        "recipe_version", "report", "started_at", "finished_at",
+    }  # fmt: skip

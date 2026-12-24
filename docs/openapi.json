@@ -1,6 +1,114 @@
 {
   "components": {
     "schemas": {
+      "AttemptKind": {
+        "enum": [
+          "setup",
+          "repair"
+        ],
+        "title": "AttemptKind",
+        "type": "string"
+      },
+      "AttemptOut": {
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "integer"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "fetches": {
+            "title": "Fetches",
+            "type": "integer"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AttemptKind"
+          },
+          "max_cost_usd": {
+            "title": "Max Cost Usd",
+            "type": "string"
+          },
+          "recipe_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipe Version"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "spent_usd": {
+            "title": "Spent Usd",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AttemptState"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "site_id",
+          "kind",
+          "state",
+          "max_cost_usd",
+          "spent_usd",
+          "calls",
+          "fetches",
+          "recipe_version",
+          "report",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "AttemptOut",
+        "type": "object"
+      },
+      "AttemptState": {
+        "enum": [
+          "running",
+          "succeeded",
+          "failed",
+          "stopped_at_cap"
+        ],
+        "title": "AttemptState",
+        "type": "string"
+      },
       "Completeness": {
         "enum": [
           "verified",
@@ -730,6 +838,51 @@
         "title": "RunOut",
         "type": "object"
       },
+      "SetupOfferOut": {
+        "properties": {
+          "can_start": {
+            "title": "Can Start",
+            "type": "boolean"
+          },
+          "cap_usd": {
+            "title": "Cap Usd",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "site_month_left_usd": {
+            "title": "Site Month Left Usd",
+            "type": "string"
+          },
+          "total_month_left_usd": {
+            "title": "Total Month Left Usd",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "can_start",
+          "reason",
+          "cap_usd",
+          "site_month_left_usd",
+          "total_month_left_usd"
+        ],
+        "title": "SetupOfferOut",
+        "type": "object"
+      },
       "SiteState": {
         "enum": [
           "registered",
@@ -743,6 +896,74 @@
         ],
         "title": "SiteState",
         "type": "string"
+      },
+      "StartSetupOut": {
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "integer"
+          },
+          "cap_usd": {
+            "title": "Cap Usd",
+            "type": "string"
+          },
+          "max_cost_usd": {
+            "title": "Max Cost Usd",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "task_id",
+          "max_cost_usd",
+          "cap_usd"
+        ],
+        "title": "StartSetupOut",
+        "type": "object"
+      },
+      "StartSetupRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "hint": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "max_cost_usd": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Max Cost Usd"
+          },
+          "owner_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Owner Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner_id",
+          "max_cost_usd"
+        ],
+        "title": "StartSetupRequest",
+        "type": "object"
       },
       "TaskKind": {
         "enum": [
@@ -1327,6 +1548,81 @@
         "summary": "Register"
       }
     },
+    "/v1/sites/{site_id}/attempts/{attempt_id}": {
+      "get": {
+        "description": "What one attempt tried and spent (SET-9, SET-10). The hint and who asked are never read.",
+        "operationId": "read_attempt_v1_sites__site_id__attempts__attempt_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "title": "Owner Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Attempt"
+      }
+    },
     "/v1/sites/{site_id}/collections": {
       "post": {
         "description": "Queue a collection of the site now (COL-1, COL-5).",
@@ -1611,6 +1907,136 @@
           }
         },
         "summary": "Decide"
+      }
+    },
+    "/v1/sites/{site_id}/setup": {
+      "get": {
+        "description": "What a set-up may cost at most, and whether it can start: shown before asking permission (SET-3).",
+        "operationId": "read_setup_offer_v1_sites__site_id__setup_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "title": "Owner Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupOfferOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Setup Offer"
+      },
+      "post": {
+        "description": "Allow AI set-up up to the stated maximum cost and queue it (SET-3, SET-8).",
+        "operationId": "request_setup_v1_sites__site_id__setup_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartSetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartSetupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Setup"
       }
     },
     "/v1/tasks/{task_id}": {

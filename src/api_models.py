@@ -1,12 +1,15 @@
 """Request and answer shapes of the HTTP service, and the error every route raises (SDD 10, 10.3)."""
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from src.delivery import Coverage
 from src.models import (
+    AttemptKind,
+    AttemptState,
     Completeness,
     Criteria,
     KeyStrength,
@@ -177,3 +180,42 @@ class PullOut(BaseModel):
     vacancies: list[VacancyOut]
     coverage: Coverage
     last_run: LastRunOut | None
+
+
+class StartSetupRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    owner_id: OwnerId
+    max_cost_usd: Decimal = Field(gt=0, decimal_places=4)
+    hint: str | None = Field(default=None, max_length=500)
+
+
+class StartSetupOut(BaseModel):
+    attempt_id: int
+    task_id: int
+    max_cost_usd: Decimal
+    cap_usd: Decimal  # the service's cap per attempt, for display
+
+
+class AttemptOut(BaseModel):
+    attempt_id: int
+    site_id: int
+    kind: AttemptKind
+    state: AttemptState
+    max_cost_usd: Decimal
+    spent_usd: Decimal
+    calls: int
+    fetches: int
+    recipe_version: int | None
+    report: dict[str, Any] | None
+    started_at: datetime
+    finished_at: datetime | None
+
+
+class SetupOfferOut(BaseModel):
+    site_id: int
+    can_start: bool
+    reason: str | None
+    cap_usd: Decimal
+    site_month_left_usd: Decimal
+    total_month_left_usd: Decimal

@@ -93,8 +93,8 @@ With the `db` fixture, a registered and assessed site (`needs_ai`), prices set.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_api_setup.py tests/test_contract.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_api_setup.py tests/test_contract.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 
