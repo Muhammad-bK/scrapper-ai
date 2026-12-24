@@ -296,28 +296,29 @@ class LiveFetcher:
         got_response = False
         bytes_read = 0
         try:
-            # A new client for every request: a reused connection would skip the address check (SDD 6.3).
+            # The lock is held until the request starts, so two threads never go out closer together
+            # than the spacing. The request is counted before it is sent, so none is ever sent
+            # uncounted, and a request that then fails (a time-out too) still counts.
+            slot = pace_slot(self.site_id, self._clock)
+            with slot.lock:
+                self._wait_turn(slot)
+                try:
+                    if self._resolver is None:
+                        ip = resolve_public(target.host, target.port)
+                    else:
+                        ip = resolve_public(target.host, target.port, self._resolver)
+                except ValueError as exc:
+                    raise FetchError(Reason.VALIDATION_FAILED, str(exc)) from exc
+                self._counter.add_one()
+                started = slot.last_start = self._clock()
+            # A new client for every request, made only once the address passed its check: a reused
+            # connection would skip the address check (SDD 6.3), and a refused address makes no client.
             with httpx.Client(
                 follow_redirects=False, transport=self._transport, timeout=timeout, trust_env=False
             ) as client:
                 # httpx adds its own default headers. Remove them, so only the three above are sent.
                 for name in list(client.headers.keys()):
                     del client.headers[name]
-                # The lock is held until the request starts, so two threads never go out closer together
-                # than the spacing. The request is counted before it is sent, so none is ever sent
-                # uncounted, and a request that then fails (a time-out too) still counts.
-                slot = pace_slot(self.site_id, self._clock)
-                with slot.lock:
-                    self._wait_turn(slot)
-                    try:
-                        if self._resolver is None:
-                            ip = resolve_public(target.host, target.port)
-                        else:
-                            ip = resolve_public(target.host, target.port, self._resolver)
-                    except ValueError as exc:
-                        raise FetchError(Reason.VALIDATION_FAILED, str(exc)) from exc
-                    self._counter.add_one()
-                    started = slot.last_start = self._clock()
                 with client.stream(
                     "GET", pinned_url(target, ip), headers=headers, extensions=extensions
                 ) as response:
