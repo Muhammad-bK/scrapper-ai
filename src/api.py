@@ -4,13 +4,28 @@ Start it with `uv run uvicorn src.api:app --host 127.0.0.1 --port 8100`.
 """
 
 from contextlib import AbstractAsyncContextManager, nullcontext
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
+from src.api_models import (
+    ApiError,
+    DecisionOut,
+    DecisionRequest,
+    LoadRecipeRequest,
+    OwnerId,
+    RecipeOut,
+)
 from src.auth import require_service_token
 from src.migrate import migrate
+from src.models import RecipeOrigin, RecipeState, TaskKind
+from src.recipe_io import parse_recipe, recipe_errors
+from src.recipes import decide_recipe, get_recipe, save_recipe
+from src.sites import get_site, owner_watches_site
+from src.tasks import enqueue, open_task
 
 VERSION = "0.1.0"
 
@@ -19,6 +34,8 @@ _ERRORS = {
     404: ("not_found", "Not found."),
 }
 _OTHER_ERROR = ("invalid_request", "The request is not valid.")
+_MAX_DETAIL_CHARS = 300
+_NOT_WAITING = "This recipe is not waiting for a decision."
 
 
 # Starlette calls the lifespan once, before the first request, and needs an async context manager back.
@@ -49,6 +66,31 @@ def http_error(request: Request, exc: HTTPException) -> JSONResponse:
     )
 
 
+@app.exception_handler(ApiError)
+def api_error(request: Request, exc: ApiError) -> JSONResponse:
+    return JSONResponse(
+        {"error": exc.code, "message": exc.message, "details": exc.details}, status_code=exc.status
+    )
+
+
+@app.exception_handler(RequestValidationError)
+def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """400, not FastAPI's 422. Each detail names the field and the rule, never the value that was sent."""
+    details = [_one_line(f"{_field_path(error['loc'])}: {error['msg']}") for error in exc.errors()]
+    code, message = _OTHER_ERROR
+    return JSONResponse({"error": code, "message": message, "details": details}, status_code=400)
+
+
+def _field_path(loc: tuple | list) -> str:
+    return ".".join(str(part) for part in loc) or "request"
+
+
+def _one_line(text: str) -> str:
+    # A field path can hold a key the caller chose, so no line breaks or control codes get through.
+    printable = "".join(char if char.isprintable() else " " for char in text)
+    return " ".join(printable.split())[:_MAX_DETAIL_CHARS]
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "version": VERSION}
@@ -60,6 +102,80 @@ v1 = APIRouter(prefix="/v1", dependencies=[Depends(require_service_token)])
 @v1.get("/ping")
 def ping() -> dict[str, bool]:
     return {"pong": True}
+
+
+def require_watch(site_id: int, owner_id: str) -> None:
+    """404 unless the owner watches the site. A missing site and someone else's site look the same."""
+    if not owner_watches_site(site_id, owner_id):
+        raise ApiError(404, "not_found", "Not found.")
+
+
+def _recipe_or_404(site_id: int, version: int) -> dict:
+    row = get_recipe(site_id, version)
+    if row is None:
+        raise ApiError(404, "not_found", "Not found.")
+    return row
+
+
+def _recipe_out(row: dict, task_id: int | None = None) -> RecipeOut:
+    return RecipeOut(**{key: row[key] for key in RecipeOut.model_fields if key in row},
+                     recipe=row["body"], task_id=task_id)
+
+
+@v1.post("/sites/{site_id}/recipes", status_code=201)
+def load_recipe(site_id: int, body: LoadRecipeRequest) -> RecipeOut:
+    """Store a hand-written recipe as the next proposed version and queue its sample (SET-1, RCP-1)."""
+    require_watch(site_id, body.owner_id)
+    errors = recipe_errors(body.recipe)
+    if errors:
+        raise ApiError(422, "recipe_invalid", "The recipe breaks the format rules.", errors)
+    if open_task(site_id, TaskKind.SAMPLE) is not None:
+        raise ApiError(409, "conflict", "A sample is already running for this site.")
+    try:
+        row = save_recipe(site_id, parse_recipe(body.recipe), RecipeOrigin.HAND)
+    except ValueError as exc:
+        raise ApiError(422, "recipe_invalid", "The recipe breaks the format rules.", [str(exc)]) from exc
+    task_id = enqueue(TaskKind.SAMPLE, site_id, {"version": row["version"]})
+    return _recipe_out(row, task_id)
+
+
+@v1.get("/sites/{site_id}/recipes/{version}")
+def read_recipe(site_id: int, version: int, owner_id: Annotated[OwnerId, Query()]) -> RecipeOut:
+    """One recipe version with its state, its sample and its check report."""
+    require_watch(site_id, owner_id)
+    return _recipe_out(_recipe_or_404(site_id, version))
+
+
+@v1.post("/sites/{site_id}/recipes/{version}/decision")
+def decide(site_id: int, version: int, body: DecisionRequest) -> DecisionOut:
+    """Approve or reject a proposed version (SET-2). Approval needs a stored sample (SDD 12.9)."""
+    require_watch(site_id, body.owner_id)
+    row = _recipe_or_404(site_id, version)
+    if row["state"] != RecipeState.PROPOSED:
+        raise ApiError(409, "conflict", _NOT_WAITING)
+    if body.approve and row["sample"] is None:
+        raise ApiError(409, "conflict", "The sample is not ready yet.")
+    try:
+        decided = decide_recipe(site_id, version, body.approve, body.owner_id)
+    except ValueError as exc:
+        # Another call got there between the check above and the site lock inside decide_recipe.
+        _recipe_or_404(site_id, version)
+        raise ApiError(409, "conflict", _NOT_WAITING) from exc
+    task_id = None
+    if body.approve:
+        task_id = enqueue(TaskKind.COLLECT, site_id)
+        if task_id is None:
+            # A collection was already queued for the site: that one is the first collection.
+            task = open_task(site_id, TaskKind.COLLECT)
+            task_id = task["id"] if task else None
+    site = get_site(site_id)
+    return DecisionOut(
+        site_id=site_id,
+        version=decided["version"],
+        state=decided["state"],
+        site_state=site["state"],
+        task_id=task_id,
+    )
 
 
 # Keep this last: every route on v1 is declared above it.

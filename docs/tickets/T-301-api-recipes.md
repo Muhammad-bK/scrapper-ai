@@ -122,8 +122,8 @@ Route functions are plain `def`, not `async def`. They never fetch a website.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_api_recipes.py tests/test_api_auth.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_api_recipes.py tests/test_api_auth.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 

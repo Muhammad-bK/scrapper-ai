@@ -102,6 +102,16 @@ def requeue_expired(max_attempts: int = 3) -> int:
         return cursor.rowcount
 
 
+def open_task(site_id: int, kind: TaskKind) -> dict | None:
+    """The site's queued or running task of this kind, or None. There is at most one."""
+    with connection() as conn:
+        return conn.execute(
+            "SELECT * FROM tasks WHERE site_id = %s AND kind = %s AND state IN ('queued', 'running')"
+            " ORDER BY id LIMIT 1",
+            (site_id, TaskKind(kind)),
+        ).fetchone()
+
+
 def get_task(task_id: int) -> dict | None:
     """Return the task row, or None."""
     with connection() as conn:
