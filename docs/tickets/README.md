@@ -139,7 +139,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | --- | --- | --- | --- | --- | --- |
 | [E-01](E-01-platform-marks.md) | Platform marks | T-001 | Small | — | done |
 | [E-02](E-02-site-census.md) | Site census | T-405 | Medium | Network and owner | blocked (code merged: census script and offline tests; needs the owner's URL list and a live run) |
-| [E-03](E-03-freshness-benchmark.md) | Freshness benchmark | T-115, T-202, T-304, E-02 | Medium | Network and owner | todo |
+| [E-03](E-03-freshness-benchmark.md) | Freshness benchmark | T-115, T-202, T-304, E-02 | Medium | Network and owner | blocked (code merged: snapshot and report scripts with offline tests; needs seven days of owner-run snapshots) |
 | [E-04](E-04-empty-versus-broken.md) | Empty-versus-broken test | T-204, T-114 | Medium | — | done |
 | [E-05](E-05-safety-check-live.md) | Safety check on real connections | T-108 | Small | Network and owner | blocked (code merged: 8 live tests, skipped by default; the live run and the evidence numbers wait for the owner) |
 | [E-06](E-06-ai-recipe-test.md) | AI recipe test | T-412, T-413, E-02 | Medium | Network and owner | todo |
