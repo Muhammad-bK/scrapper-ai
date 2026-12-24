@@ -93,9 +93,9 @@ With the `db` fixture. Set prices through `monkeypatch`: input 1.00 and output 2
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_budget.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] `src/budget.py` contains no `float(`
+- [x] `uv run pytest tests/test_budget.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] `src/budget.py` contains no `float(`
 
 ## Not in this ticket
 
