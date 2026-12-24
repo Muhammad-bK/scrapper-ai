@@ -17,6 +17,7 @@ from src.models import DetailState, Outcome, Reason, Recipe, RunKind
 from src.recipes import get_active_recipe, recipe_from_row
 from src.runs import (
     RunCounts,
+    RunDecision,
     decide_outcome,
     finish_run,
     has_complete_run,
@@ -24,7 +25,7 @@ from src.runs import (
     start_run,
 )
 from src.scheduler import schedule_next
-from src.sites import active_watches, get_site, is_stopped
+from src.sites import active_watches, get_site, is_stopped, record_site_result
 from src.vacancies import SeenJob, apply_run_results, known_vacancies
 
 # Only these outcomes may write to `vacancies`. Any other run leaves every vacancy as it was.
@@ -113,7 +114,7 @@ def _collect(site_id: int, site: dict, fetcher: Fetcher | None, now: datetime) -
             "bytes": budget.bytes,
         }
     )
-    finish_run(run_id, decision, counts, listing.error_detail)
+    _finish(site_id, run_id, decision, counts, listing.error_detail)
     return run_id
 
 
@@ -127,8 +128,16 @@ def _skip(site_id: int, recipe_id: int | None, *, stopped: bool, has_recipe: boo
         previous_complete_seen=None,
         details_left=0,
     )
-    finish_run(run_id, decision, RunCounts())
+    _finish(site_id, run_id, decision, RunCounts())
     return run_id
+
+
+def _finish(
+    site_id: int, run_id: int, decision: RunDecision, counts: RunCounts, detail: str | None = None
+) -> None:
+    """Store how the run ended, then count it for the site, before `schedule_next` reads the state."""
+    finish_run(run_id, decision, counts, detail)
+    record_site_result(site_id, run_id, decision.outcome, decision.reason, datetime.now(UTC))
 
 
 def _read_details(

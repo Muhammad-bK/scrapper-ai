@@ -5,6 +5,7 @@ A watch knows its owner only as an opaque id chosen by Job Engine, plus the crit
 """
 
 import re
+from datetime import datetime
 from urllib.parse import urlsplit
 
 import psycopg
@@ -12,9 +13,11 @@ from psycopg.types.json import Jsonb
 
 from src.db import connection
 from src.identity import normalize_site_url
-from src.models import Criteria, SiteState, WatchStatus
+from src.models import Criteria, Outcome, Reason, SiteState, WatchStatus
 
 _OWNER_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
+FAILURE_LIMIT = 3  # failed runs in a row before a site needs attention (COL-8)
+_FAILED_OUTCOMES = (Outcome.TOTAL_FAILURE, Outcome.AUTHENTICATION_ERROR)
 
 
 def _check_owner_id(owner_id: str) -> None:
@@ -63,6 +66,39 @@ def set_site_state(site_id: int, state: SiteState, reason: str | None = None) ->
         )
         if cursor.rowcount == 0:
             raise ValueError("site not found")
+
+
+def record_site_result(
+    site_id: int, run_id: int, outcome: Outcome, reason: Reason, finished_at: datetime
+) -> dict:
+    """Count a finished run into the site's failure streak and return the site row (SDD 13.3).
+
+    Three failed runs in a row turn an active site into one that needs attention, and one good run turns it
+    back. A skipped run, or one stopped by the kill switch, changes nothing.
+    """
+    with connection() as conn:
+        site = conn.execute("SELECT * FROM sites WHERE id = %s FOR UPDATE", (site_id,)).fetchone()
+        if site is None:
+            raise ValueError("site not found")
+        if outcome == Outcome.SKIPPED or reason == Reason.KILL_SWITCH:
+            return site
+        state, state_reason = site["state"], site["state_reason"]
+        if outcome in _FAILED_OUTCOMES:
+            failures = site["consecutive_failures"] + 1
+            if failures >= FAILURE_LIMIT and state == SiteState.ACTIVE:
+                state = SiteState.NEEDS_ATTENTION
+                state_reason = (
+                    f"Three collections in a row failed ({Reason(reason)}). The site is retried once a day."
+                )
+        else:
+            failures = 0
+            if state == SiteState.NEEDS_ATTENTION:
+                state, state_reason = SiteState.ACTIVE, None
+        return conn.execute(
+            "UPDATE sites SET consecutive_failures = %s, state = %s, state_reason = %s, updated_at = now()"
+            " WHERE id = %s RETURNING *",
+            (failures, state, state_reason, site_id),
+        ).fetchone()
 
 
 def create_watch(site_id: int, owner_id: str, criteria: Criteria) -> int:
