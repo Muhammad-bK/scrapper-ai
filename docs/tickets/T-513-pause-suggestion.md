@@ -52,8 +52,8 @@ A repeated pull with an old cursor returns old `new` events again and so refresh
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_pause_suggestion.py tests/test_api_pull.py tests/test_contract.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_pause_suggestion.py tests/test_api_pull.py tests/test_contract.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 

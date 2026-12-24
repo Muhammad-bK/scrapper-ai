@@ -5,6 +5,7 @@ Start it with `uv run uvicorn src.api:app --host 127.0.0.1 --port 8100`.
 
 from collections.abc import Awaitable
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, nullcontext
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated
 
@@ -42,7 +43,7 @@ from src.config import get_settings
 from src.db import connection
 from src.delivery import pull
 from src.migrate import migrate
-from src.models import RecipeOrigin, RecipeState, SiteState, TaskKind
+from src.models import RecipeOrigin, RecipeState, SiteState, TaskKind, VacancyEvent
 from src.recipe_io import parse_recipe, recipe_errors
 from src.recipes import decide_recipe, failed_checks, get_active_recipe, get_recipe, save_recipe
 from src.runs import get_run
@@ -51,6 +52,7 @@ from src.sites import (
     delete_watch,
     get_site,
     owner_watches_site,
+    record_match,
     register_site,
     remove_owner,
     set_site_stopped,
@@ -398,6 +400,8 @@ def pull_vacancies(
     result = pull(watch_id, owner_id, cursor, limit)
     if result is None:
         raise ApiError(404, "not_found", "Not found.")
+    if any(vacancy["event"] == VacancyEvent.NEW for vacancy in result.vacancies):
+        record_match(watch_id, datetime.now(UTC))  # for the pause suggestion (COL-10)
     return PullOut(**result.model_dump())
 
 

@@ -6,7 +6,7 @@ A watch knows its owner only as an opaque id chosen by Job Engine, plus the crit
 
 import re
 from contextlib import nullcontext
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 
 import psycopg
@@ -33,6 +33,7 @@ _OWNER_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 FAILURE_LIMIT = 3  # failed runs in a row before a site needs attention (COL-8)
 _FAILED_OUTCOMES = (Outcome.TOTAL_FAILURE, Outcome.AUTHENTICATION_ERROR)
 _MAX_HOSTS = 10
+QUIET_DAYS = 60  # an active watch with no new match for this long is suggested for pausing (COL-10)
 _BAD_URL = "that URL cannot be used"
 # States without a working recipe: registering such a site again is how a user tries again (SDD 12.1).
 _TRY_AGAIN = (SiteState.REGISTERED, SiteState.UNSUPPORTED)
@@ -144,6 +145,22 @@ def get_watch_for_owner(watch_id: int, owner_id: str) -> dict | None:
         return conn.execute(
             "SELECT * FROM watches WHERE id = %s AND owner_id = %s", (watch_id, owner_id)
         ).fetchone()
+
+
+def record_match(watch_id: int, when: datetime) -> None:
+    """Note that a pull delivered a new matching vacancy to this watch (SDD 13.6)."""
+    with connection() as conn:
+        conn.execute("UPDATE watches SET last_match_at = %s WHERE id = %s", (when, watch_id))
+
+
+def suggest_pause(watch: dict, now: datetime) -> bool:
+    """True for an active watch, at least QUIET_DAYS old, with no match in that time. Nothing is paused."""
+    since = now - timedelta(days=QUIET_DAYS)
+    return (
+        watch["status"] == WatchStatus.ACTIVE
+        and watch["created_at"] <= since
+        and (watch["last_match_at"] is None or watch["last_match_at"] <= since)
+    )
 
 
 def active_watches(site_id: int) -> list[dict]:
