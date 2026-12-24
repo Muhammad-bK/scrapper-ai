@@ -3,8 +3,7 @@
 Start it with `uv run uvicorn src.api:app --host 127.0.0.1 --port 8100`.
 """
 
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, nullcontext
 
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -22,11 +21,11 @@ _ERRORS = {
 _OTHER_ERROR = ("invalid_request", "The request is not valid.")
 
 
-# Starlette takes the lifespan only as an async context manager. It runs once, before the first request.
-@asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+# Starlette calls the lifespan once, before the first request, and needs an async context manager back.
+# The migration runs here as plain code; `nullcontext` gives Starlette its context manager with no async code.
+def lifespan(app: FastAPI) -> AbstractAsyncContextManager[None]:
     migrate()
-    yield
+    return nullcontext()
 
 
 # The documentation pages are off, so /health is the only path that answers without a token.
