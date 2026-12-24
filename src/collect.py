@@ -23,6 +23,7 @@ from src.runs import (
     previous_complete_seen,
     start_run,
 )
+from src.scheduler import schedule_next
 from src.sites import active_watches, get_site, is_stopped
 from src.vacancies import SeenJob, apply_run_results, known_vacancies
 
@@ -47,12 +48,25 @@ def qualifies(title: str, total_seen: int, watches: list[dict], size_limit: int)
 
 
 def collect_site(site_id: int, fetcher: Fetcher | None = None, now: datetime | None = None) -> int:
-    """Run one site from start to finish and return the run id. Only a test passes a fetcher."""
+    """Run one site from start to finish and return the run id. Only a test passes a fetcher.
+
+    Every run, skipped and failed ones too, ends by setting the site's next run time (SDD 11.3). That
+    time counts from the finish, or from `now` when the caller gave one.
+    """
+    given_now = now
     if now is None:
         now = datetime.now(UTC)
     site = get_site(site_id)
     if site is None:
         raise ValueError("site not found")
+    try:
+        return _collect(site_id, site, fetcher, now)
+    finally:
+        # Also after an error, so a broken site is not queued again on the next tick.
+        schedule_next(site_id, given_now if given_now is not None else datetime.now(UTC))
+
+
+def _collect(site_id: int, site: dict, fetcher: Fetcher | None, now: datetime) -> int:
     row = get_active_recipe(site_id)
     stopped = is_stopped(site_id)
     if stopped or row is None:

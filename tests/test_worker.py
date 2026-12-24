@@ -122,7 +122,7 @@ def test_start_in_background_runs_a_queued_task(db: str, monkeypatch: pytest.Mon
 
     threads, stop = worker.start_in_background()
     try:
-        assert [thread.name for thread in threads] == ["scraper-worker-1"]
+        assert [thread.name for thread in threads] == ["scraper-worker-1", "scraper-scheduler"]
         assert all(thread.daemon for thread in threads)
         assert _wait_for(lambda: get_task(task_id)["state"] == "done", 3)
     finally:

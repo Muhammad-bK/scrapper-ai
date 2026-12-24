@@ -68,9 +68,9 @@ With the `db` fixture. Pass `now` explicitly.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_scheduler.py tests/test_worker.py tests/test_collect.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] No scheduling library was added
+- [x] `uv run pytest tests/test_scheduler.py tests/test_worker.py tests/test_collect.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] No scheduling library was added
 
 ## Not in this ticket
 

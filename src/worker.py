@@ -14,6 +14,7 @@ from src.logsafe import get_logger, scrub
 from src.migrate import migrate
 from src.models import TaskKind
 from src.sample import sample_recipe
+from src.scheduler import run_scheduler
 from src.tasks import claim, complete, fail, release, requeue_expired
 
 # The first number of the two-number advisory lock key, so a site lock never meets another lock.
@@ -105,11 +106,15 @@ def run_forever(stop: threading.Event, idle_seconds: float = 1.0) -> None:
 
 
 def start_in_background() -> tuple[list[threading.Thread], threading.Event]:
-    """Start the worker thread. Return the started threads and the event that stops them."""
+    """Start the worker and scheduler threads. Return the started threads and the event that stops them."""
     stop = threading.Event()
-    thread = threading.Thread(target=run_forever, args=(stop,), name="scraper-worker-1", daemon=True)
-    thread.start()
-    return [thread], stop
+    threads = [
+        threading.Thread(target=run_forever, args=(stop,), name="scraper-worker-1", daemon=True),
+        threading.Thread(target=run_scheduler, args=(stop,), name="scraper-scheduler", daemon=True),
+    ]
+    for thread in threads:
+        thread.start()
+    return threads, stop
 
 
 def stop_background(
