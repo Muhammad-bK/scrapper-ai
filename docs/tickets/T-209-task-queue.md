@@ -75,9 +75,9 @@ With the `db` fixture and one or two sites:
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_tasks.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] No broker, queue library or scheduler package was added
+- [x] `uv run pytest tests/test_tasks.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] No broker, queue library or scheduler package was added
 
 ## Not in this ticket
 
