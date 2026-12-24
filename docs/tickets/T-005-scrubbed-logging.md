@@ -50,8 +50,8 @@ Use Python's own `re` here. The inputs are our own text, never a recipe pattern.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_logsafe.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_logsafe.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 
