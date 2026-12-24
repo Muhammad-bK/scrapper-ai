@@ -1,0 +1,17 @@
+schema_version: 1
+start_urls:
+  - https://careers.example.test/empty
+listing:
+  format: html
+  item: {css: "div#careers li.opening"}
+  fields:
+    - {name: title, css: "a"}
+    - {name: url, css: "a", attr: href}
+  anchors:
+    - {css: "div#careers"}
+  empty_marker: {text: "No open positions right now"}
+detail:
+  format: html
+  fields:
+    - {name: description, css: "div.job-description"}
+notes: "Invented site for tests. A site with no jobs today."

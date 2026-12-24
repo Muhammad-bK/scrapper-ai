@@ -94,7 +94,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | [T-106](T-106-fetcher-one-request.md) | Safe fetcher: one request | T-103, T-105, T-005, T-006 | Large | — | done |
 | [T-107](T-107-fetcher-redirects-and-robots.md) | Safe fetcher: redirects and robots.txt | T-106, T-104 | Medium | — | todo |
 | [T-108](T-108-fetcher-pacing-and-switches.md) | Safe fetcher: pacing, daily cap and stop switches | T-107 | Medium | — | todo |
-| [T-109](T-109-recorded-fetcher-and-fixtures.md) | Recorded fetcher and fixture pages | T-106, T-102 | Medium | — | todo |
+| [T-109](T-109-recorded-fetcher-and-fixtures.md) | Recorded fetcher and fixture pages | T-106, T-102 | Medium | — | done |
 | [T-110](T-110-json-paths.md) | JSON paths | T-001 | Small | — | done |
 | [T-111](T-111-text-cleaning.md) | Text cleaning | T-001 | Small | — | done |
 | [T-112](T-112-reading-values.md) | Reading values from a page | T-101, T-110, T-111 | Medium | — | done |

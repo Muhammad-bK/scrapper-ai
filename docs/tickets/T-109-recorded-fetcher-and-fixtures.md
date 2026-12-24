@@ -90,9 +90,9 @@ def fixture_recipe(name: str) -> Recipe: ...
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_recorded_fetcher.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] The three fixture folders exist with the content described above
+- [x] `uv run pytest tests/test_recorded_fetcher.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] The three fixture folders exist with the content described above
 
 ## Not in this ticket
 

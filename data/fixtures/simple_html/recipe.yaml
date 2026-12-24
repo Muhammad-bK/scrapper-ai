@@ -1,0 +1,22 @@
+schema_version: 1
+start_urls:
+  - https://careers.example.test/jobs
+listing:
+  format: html
+  item: {css: "tr.job-row"}
+  fields:
+    - {name: title, css: "a.job-link"}
+    - {name: url, css: "a.job-link", attr: href}
+    - {name: location, css: "td.location"}
+    - {name: posting_id, css: "a.job-link", attr: href, regex: "/job/(\\d+)"}
+  pagination: {kind: param, param: page, start: 1, step: 1}
+  count: {css: "span.total", regex: "(\\d+)"}
+  anchors:
+    - {css: "table#results"}
+detail:
+  format: html
+  fields:
+    - {name: description, css: "div.job-description"}
+    - {name: posted_at, css: "meta[itemprop=datePosted]", attr: content}
+  structured_data: fallback
+notes: "Invented site for tests. HTML list with three pages and one page per job."

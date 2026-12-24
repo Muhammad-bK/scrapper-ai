@@ -1,0 +1,18 @@
+schema_version: 1
+start_urls:
+  - https://api.example.test/jobs
+listing:
+  format: json
+  item: {path: "$.jobs[*]"}
+  fields:
+    - {name: title, path: "$.title"}
+    - {name: url, path: "$.link"}
+    - {name: location, path: "$.city"}
+    - {name: posting_id, path: "$.id"}
+    - {name: description, path: "$.text"}
+  pagination: {kind: param, param: offset, start: 0, step: 2}
+  count: {path: "$.total"}
+  # The anchor is $.total: the last page has an empty jobs list, which does not count as present.
+  anchors:
+    - {path: "$.total"}
+notes: "Invented site for tests. JSON list with no detail pages."

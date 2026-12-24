@@ -1,0 +1,5 @@
+[
+  {"url": "https://api.example.test/jobs?offset=0", "content_type": "application/json", "file": "jobs_0.json"},
+  {"url": "https://api.example.test/jobs?offset=2", "content_type": "application/json", "file": "jobs_2.json"},
+  {"url": "https://api.example.test/jobs?offset=4", "content_type": "application/json", "file": "jobs_4.json"}
+]

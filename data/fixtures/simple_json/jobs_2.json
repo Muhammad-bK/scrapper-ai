@@ -1,0 +1,12 @@
+{
+  "total": 3,
+  "jobs": [
+    {
+      "id": "j3",
+      "title": "Customer Support Specialist",
+      "city": "Remote",
+      "link": "https://careers.example.test/j/j3",
+      "text": "<p>Answer questions from pool operators who use the booking service of Example Lantern Works, by mail and by phone, and turn the questions that keep coming back into short help articles.</p><p>You write friendly and exact answers in German and English, stay calm when a Saturday booking goes wrong and like to find the cause together with the developers.</p>"
+    }
+  ]
+}

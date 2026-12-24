@@ -220,3 +220,48 @@ class LiveFetcher:
             text=_decode(b"".join(chunks), charset),
             bytes_read=bytes_read,
         )
+
+
+# --- Recorded pages, for tests and replay (SDD 6.1, 18). Nothing below opens a connection. ---
+# The imports sit here so that this block stands on its own.
+
+import json  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+
+class RecordedFetcher:
+    """Answers from saved pages instead of the network (RCP-7)."""
+
+    def __init__(self, pages: dict[str, tuple[str, str]], budget: RunBudget | None = None):
+        self._pages = dict(pages)  # url -> (content_type, body)
+        self.budget = budget
+        self.requested: list[str] = []
+
+    @classmethod
+    def from_directory(cls, directory: Path, budget: RunBudget | None = None) -> "RecordedFetcher":
+        """Load the pages that ``pages.json`` in the directory lists."""
+        entries = json.loads((directory / "pages.json").read_text(encoding="utf-8"))
+        pages = {
+            entry["url"]: (entry["content_type"], (directory / entry["file"]).read_text(encoding="utf-8"))
+            for entry in entries
+        }
+        return cls(pages, budget)
+
+    def get(self, url: str, accept: Literal["html", "json"] = "html") -> FetchResult:
+        self.requested.append(url)
+        if self.budget is not None:
+            limit = self.budget.exhausted()
+            if limit is not None:
+                raise FetchError(Reason.LIMIT_REACHED, limit)
+
+        page = self._pages.get(url)
+        if page is None:
+            # An unknown page is still a request that was made, as a 404 is for the real fetcher.
+            if self.budget is not None:
+                self.budget.charge(0)
+            raise FetchError(Reason.STRUCTURE_CHANGED, "not recorded", status=404)
+
+        content_type, body = page
+        if self.budget is not None:
+            self.budget.charge(len(body))
+        return FetchResult(url=url, status=200, content_type=content_type, text=body, bytes_read=len(body))

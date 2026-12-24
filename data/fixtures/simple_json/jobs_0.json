@@ -1,0 +1,19 @@
+{
+  "total": 3,
+  "jobs": [
+    {
+      "id": "j1",
+      "title": "Junior Cloud Engineer",
+      "city": "Cologne",
+      "link": "https://careers.example.test/j/j1",
+      "text": "<p>Example Lantern Works runs a booking service for community swimming pools. You help keep the service healthy, automate the dull parts of releases and write down what you learn so the next person finds it.</p><p>You have finished a degree or training in computing, know your way around Linux and are curious about why things break. We offer a mentor and a quiet on-call rota.</p>"
+    },
+    {
+      "id": "j2",
+      "title": "Product Designer",
+      "city": "Leipzig",
+      "link": "https://careers.example.test/j/j2",
+      "text": "<p>Design the screens that lifeguards and pool visitors use at Example Lantern Works. You talk to them, sketch, test with paper first and work closely with two developers on every change.</p><p>You can show a few pieces of work where you explain the problem, what you tried and what you kept. Accessibility matters to you because our users are of every age.</p>"
+    }
+  ]
+}
