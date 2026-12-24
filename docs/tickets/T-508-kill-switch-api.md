@@ -72,8 +72,8 @@ Run `export-openapi` and commit the file.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_kill_switch.py tests/test_contract.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_kill_switch.py tests/test_contract.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 

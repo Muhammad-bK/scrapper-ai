@@ -117,6 +117,23 @@ def test_setup_routes() -> None:
     }  # fmt: skip
 
 
+def test_kill_switch_routes() -> None:
+    contract = _contract()
+    paths, schemas = contract["paths"], contract["components"]["schemas"]
+    for path, name in (
+        ("/v1/sites/{site_id}/stop", "SiteSwitchOut"),
+        ("/v1/sites/{site_id}/resume", "SiteSwitchOut"),
+        ("/v1/stop-all", "StopAllOut"),
+        ("/v1/resume-all", "StopAllOut"),
+    ):
+        operation = paths[path]["post"]
+        schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
+        assert schema == {"$ref": f"#/components/schemas/{name}"}
+        assert ("requestBody" in operation) == ("{site_id}" in path)
+    assert set(schemas["SiteSwitchOut"]["properties"]) == {"site_id", "stopped"}
+    assert set(schemas["StopAllOut"]["properties"]) == {"stop_all"}
+
+
 def test_watch_routes() -> None:
     contract = _contract()
     watch, schemas = contract["paths"]["/v1/watches/{watch_id}"], contract["components"]["schemas"]

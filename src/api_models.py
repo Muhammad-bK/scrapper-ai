@@ -102,6 +102,15 @@ class OwnerRequest(BaseModel):
     owner_id: OwnerId
 
 
+class SiteSwitchOut(BaseModel):
+    site_id: int
+    stopped: bool
+
+
+class StopAllOut(BaseModel):
+    stop_all: bool
+
+
 class TaskOut(BaseModel):
     task_id: int
     kind: TaskKind

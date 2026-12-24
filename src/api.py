@@ -27,8 +27,10 @@ from src.api_models import (
     RegisterSiteRequest,
     RunOut,
     SetupOfferOut,
+    SiteSwitchOut,
     StartSetupOut,
     StartSetupRequest,
+    StopAllOut,
     TaskOut,
     UpdateWatchRequest,
     WatchOut,
@@ -44,7 +46,15 @@ from src.recipe_io import parse_recipe, recipe_errors
 from src.recipes import decide_recipe, failed_checks, get_active_recipe, get_recipe, save_recipe
 from src.runs import get_run
 from src.setup_flow import start_setup
-from src.sites import delete_watch, get_site, owner_watches_site, register_site, update_watch
+from src.sites import (
+    delete_watch,
+    get_site,
+    owner_watches_site,
+    register_site,
+    set_site_stopped,
+    set_stop_all,
+    update_watch,
+)
 from src.tasks import enqueue, get_task, open_task
 from src.worker import start_in_background, stop_background
 
@@ -250,6 +260,39 @@ def start_collection(site_id: int, body: OwnerRequest) -> dict[str, int]:
     if task_id is None:
         raise ApiError(409, "conflict", "A collection is already queued for this site.")
     return {"task_id": task_id}
+
+
+def _switch_site(site_id: int, owner_id: str, stopped: bool) -> SiteSwitchOut:
+    require_watch(site_id, owner_id)
+    set_site_stopped(site_id, stopped)
+    return SiteSwitchOut(site_id=site_id, stopped=stopped)
+
+
+@v1.post("/sites/{site_id}/stop")
+def stop_site(site_id: int, body: OwnerRequest) -> SiteSwitchOut:
+    """Stop one site. A running collection stops at its next page (COL-9)."""
+    return _switch_site(site_id, body.owner_id, True)
+
+
+@v1.post("/sites/{site_id}/resume")
+def resume_site(site_id: int, body: OwnerRequest) -> SiteSwitchOut:
+    """Lift one site's stop."""
+    return _switch_site(site_id, body.owner_id, False)
+
+
+# Release 1: the user is also the operator, so the service token alone opens these two.
+@v1.post("/stop-all")
+def stop_all() -> StopAllOut:
+    """Stop all collection (COL-9)."""
+    set_stop_all(True)
+    return StopAllOut(stop_all=True)
+
+
+@v1.post("/resume-all")
+def resume_all() -> StopAllOut:
+    """Lift the service-wide stop. A site's own stop stays."""
+    set_stop_all(False)
+    return StopAllOut(stop_all=False)
 
 
 def _why_no_setup(site: dict, site_month_left: Decimal, total_month_left: Decimal) -> str | None:

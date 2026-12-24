@@ -180,6 +180,32 @@ def is_stopped(site_id: int) -> bool:
     return row["stopped"]
 
 
+def set_site_stopped(site_id: int, stopped: bool) -> None:
+    """Turn one site's kill switch on or off (SDD 13.5). A site that does not exist raises ValueError."""
+    with connection() as conn:
+        cursor = conn.execute(
+            "UPDATE sites SET stopped = %s, updated_at = now() WHERE id = %s", (stopped, site_id)
+        )
+        if cursor.rowcount == 0:
+            raise ValueError("site not found")
+
+
+def set_stop_all(stopped: bool) -> None:
+    """Turn the service-wide kill switch on or off."""
+    with connection() as conn:
+        conn.execute(
+            "INSERT INTO service_state (key, value) VALUES ('stop_all', %s)"
+            " ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+            (Jsonb(stopped),),
+        )
+
+
+def stop_all_is_set() -> bool:
+    with connection() as conn:
+        row = conn.execute("SELECT value FROM service_state WHERE key = 'stop_all'").fetchone()
+    return row is not None and row["value"] is True
+
+
 def _extra_host(host: str) -> str:
     """One extra host in its stored spelling. Anything but a plain public host name is refused."""
     host = host.lower().removesuffix(".")

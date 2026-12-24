@@ -31,7 +31,7 @@ from src.repair import run_repair, start_repair
 from src.runs import get_run
 from src.sample import sample_recipe
 from src.setup_flow import run_assessment, run_setup, start_setup
-from src.sites import create_site, create_watch, get_site
+from src.sites import create_site, create_watch, get_site, set_site_stopped, set_stop_all
 from src.tasks import complete, fail
 
 # Real pages may be written only here. The folder is git-ignored (AGENTS.md 17).
@@ -241,6 +241,21 @@ def repair(args: argparse.Namespace) -> int:
     return 0
 
 
+def switch_site(args: argparse.Namespace) -> int:
+    _site(args.site)
+    stopped = args.command == "stop"
+    set_site_stopped(args.site, stopped)
+    print(f"site {args.site} stopped={str(stopped).lower()}")
+    return 0
+
+
+def switch_all(args: argparse.Namespace) -> int:
+    stopped = args.command == "stop-all"
+    set_stop_all(stopped)
+    print(f"stop_all={str(stopped).lower()}")
+    return 0
+
+
 def pull_vacancies(args: argparse.Namespace) -> int:
     result = pull(args.watch, args.owner, args.cursor, args.limit)
     if result is None:
@@ -365,6 +380,14 @@ def _build_parser() -> argparse.ArgumentParser:
         "--max-cost", type=_usd, required=True, help="the most the paid AI calls may cost, in USD"
     )
     sub.add_argument("--hint", help="a short hint for the AI, at most 500 characters are kept")
+
+    for name, text in (
+        ("stop", "Stop one site. A running collection stops at its next page."),
+        ("resume", "Lift one site's stop."),
+    ):
+        command(name, switch_site, text).add_argument("--site", type=int, required=True)
+    command("stop-all", switch_all, "Stop all collection.")
+    command("resume-all", switch_all, "Lift the service-wide stop.")
 
     sub = command("pull", pull_vacancies, "Print a watch's vacancies after a cursor.")
     sub.add_argument("--watch", type=int, required=True)

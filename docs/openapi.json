@@ -897,6 +897,24 @@
         "title": "SiteState",
         "type": "string"
       },
+      "SiteSwitchOut": {
+        "properties": {
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "stopped": {
+            "title": "Stopped",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "site_id",
+          "stopped"
+        ],
+        "title": "SiteSwitchOut",
+        "type": "object"
+      },
       "StartSetupOut": {
         "properties": {
           "attempt_id": {
@@ -963,6 +981,19 @@
           "max_cost_usd"
         ],
         "title": "StartSetupRequest",
+        "type": "object"
+      },
+      "StopAllOut": {
+        "properties": {
+          "stop_all": {
+            "title": "Stop All",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stop_all"
+        ],
+        "title": "StopAllOut",
         "type": "object"
       },
       "TaskKind": {
@@ -1528,6 +1559,53 @@
         "summary": "Ping"
       }
     },
+    "/v1/resume-all": {
+      "post": {
+        "description": "Lift the service-wide stop. A site's own stop stays.",
+        "operationId": "resume_all_v1_resume_all_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopAllOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume All"
+      }
+    },
     "/v1/runs/{run_id}": {
       "get": {
         "description": "The record of one run (OPS-2).",
@@ -2022,6 +2100,72 @@
         "summary": "Decide"
       }
     },
+    "/v1/sites/{site_id}/resume": {
+      "post": {
+        "description": "Lift one site's stop.",
+        "operationId": "resume_site_v1_sites__site_id__resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteSwitchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Site"
+      }
+    },
     "/v1/sites/{site_id}/setup": {
       "get": {
         "description": "What a set-up may cost at most, and whether it can start: shown before asking permission (SET-3).",
@@ -2150,6 +2294,119 @@
           }
         },
         "summary": "Request Setup"
+      }
+    },
+    "/v1/sites/{site_id}/stop": {
+      "post": {
+        "description": "Stop one site. A running collection stops at its next page (COL-9).",
+        "operationId": "stop_site_v1_sites__site_id__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteSwitchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Site"
+      }
+    },
+    "/v1/stop-all": {
+      "post": {
+        "description": "Stop all collection (COL-9).",
+        "operationId": "stop_all_v1_stop_all_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopAllOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop All"
       }
     },
     "/v1/tasks/{task_id}": {
