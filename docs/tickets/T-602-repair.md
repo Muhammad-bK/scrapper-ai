@@ -88,9 +88,9 @@ With the `db` fixture, `FakeAi`, prices set. Start with `needs_ai`: recipe appro
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_repair.py tests/test_import_rules.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] `src/repair.py` is under 250 lines
+- [x] `uv run pytest tests/test_repair.py tests/test_import_rules.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] `src/repair.py` is under 250 lines
 
 ## Not in this ticket
 

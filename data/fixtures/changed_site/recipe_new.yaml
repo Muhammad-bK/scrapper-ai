@@ -1,0 +1,20 @@
+schema_version: 1
+start_urls:
+  - https://work.quillfeather.example.test/team
+listing:
+  format: html
+  item: {css: "li.role-card"}
+  fields:
+    - {name: title, css: "a.role-link"}
+    - {name: url, css: "a.role-link", attr: href}
+    - {name: location, css: "em.role-city"}
+    - {name: posting_id, css: "a.role-link", attr: href, regex: "/p/(\\d+)"}
+  pagination: {kind: none}
+  count: {css: "span.total", attr: data-total}
+  anchors:
+    - {css: "ul#roles"}
+detail:
+  format: html
+  fields:
+    - {name: description, css: "section.role-body"}
+notes: "Invented site for tests. Reads the redesigned layout and gives the same keys as before."

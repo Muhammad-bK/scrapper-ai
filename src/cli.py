@@ -27,6 +27,7 @@ from src.migrate import migrate
 from src.models import Criteria, Limits, RecipeOrigin
 from src.recipe_io import load_recipe_file
 from src.recipes import decide_recipe, failed_checks, get_recipe, save_recipe
+from src.repair import run_repair, start_repair
 from src.runs import get_run
 from src.sample import sample_recipe
 from src.setup_flow import run_assessment, run_setup, start_setup
@@ -217,6 +218,29 @@ def setup(args: argparse.Namespace) -> int:
     return 0
 
 
+def repair(args: argparse.Namespace) -> int:
+    """Start a repair and run it now, in this terminal. This may make paid AI calls."""
+    _site(args.site)
+    _need_contact()
+    with _site_locked(args.site):
+        attempt_id, task_id = start_repair(args.site, args.owner, args.max_cost, args.hint)
+        result: dict | None = None
+        try:
+            result = run_repair(attempt_id)
+        finally:
+            # The queued task is this run: it is closed here, so the worker does not run it again.
+            if result is None:
+                fail(task_id, "the repair ended with an error; see the attempt report")
+        complete(task_id, result)
+    print(f"attempt {attempt_id}: {result['state']}, spent {attempt_spent(attempt_id)} USD")
+    if result["recipe_version"] is not None:
+        print(
+            f"recipe version {result['recipe_version']} (proposed, {result['method']});"
+            " the old version stays active until this one is approved"
+        )
+    return 0
+
+
 def pull_vacancies(args: argparse.Namespace) -> int:
     result = pull(args.watch, args.owner, args.cursor, args.limit)
     if result is None:
@@ -320,6 +344,20 @@ def _build_parser() -> argparse.ArgumentParser:
         setup,
         "Start an AI set-up for a registered site and run it now. This makes PAID AI calls, up to"
         " --max-cost USD (fetches live pages).",
+    )
+    sub.add_argument("--site", type=int, required=True)
+    sub.add_argument("--owner", required=True, help="the opaque owner id who agreed to the cost")
+    sub.add_argument(
+        "--max-cost", type=_usd, required=True, help="the most the paid AI calls may cost, in USD"
+    )
+    sub.add_argument("--hint", help="a short hint for the AI, at most 500 characters are kept")
+
+    sub = command(
+        "repair",
+        repair,
+        "Repair the recipe of a site with a live recipe and run it now: plain analysis first, then"
+        " the AI. This makes PAID AI calls, up to --max-cost USD (fetches live pages). The old recipe"
+        " stays active until the new one is approved.",
     )
     sub.add_argument("--site", type=int, required=True)
     sub.add_argument("--owner", required=True, help="the opaque owner id who agreed to the cost")
