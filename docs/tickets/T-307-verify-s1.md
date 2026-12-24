@@ -53,10 +53,10 @@ Keep each check a small function that returns `None` or raises `AssertionError` 
 
 ## Done when
 
-- [ ] `uv run python verify_s1.py` prints 16 `PASS` lines and exits with 0
-- [ ] After the run, no database named `job_scraper_test_*` is left behind
-- [ ] `uv run pytest tests/test_verify_s1.py` passes
-- [ ] `uv run ruff check .` reports no problems
+- [x] `uv run python verify_s1.py` prints 16 `PASS` lines and exits with 0
+- [x] After the run, no database named `job_scraper_test_*` is left behind
+- [x] `uv run pytest tests/test_verify_s1.py` passes
+- [x] `uv run ruff check .` reports no problems
 
 ## Not in this ticket
 
