@@ -81,9 +81,9 @@ Changed copies of the fixture (build the page dict in the test):
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_engine_list.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] `src/engine.py` imports no HTTP library and no database module
+- [x] `uv run pytest tests/test_engine_list.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] `src/engine.py` imports no HTTP library and no database module
 
 ## Not in this ticket
 
