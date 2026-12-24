@@ -80,7 +80,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | [T-005](T-005-scrubbed-logging.md) | Scrubbed logging | T-001 | Small | — | done |
 | [T-006](T-006-word-lists.md) | Fixed word lists | T-004 | Small | — | done |
 | [T-007](T-007-api-skeleton-and-token.md) | API skeleton, health and service token | T-002, T-003, T-005 | Small | — | done |
-| [T-008](T-008-ci.md) | Automatic checks on every change | T-004 | Small | — | todo |
+| [T-008](T-008-ci.md) | Automatic checks on every change | T-004 | Small | — | done |
 
 ### Milestone 1 · Engine core
 
