@@ -1,4 +1,4 @@
-"""Vacancies: writing what a run saw (SDD 8.6).
+"""Vacancies: writing what a run saw, and closing what it no longer shows (SDD 8.6, 13.2).
 
 `apply_run_results` is the only writer of new vacancy rows. It runs in one transaction behind an
 advisory lock, so `change_seq` numbers are handed out in commit order and a reader never skips one.
@@ -16,6 +16,7 @@ from src.models import DetailState, KeyStrength, VacancyEvent, VacancyStatus
 from src.runs import RunCounts
 
 CHANGE_SEQ_LOCK = 724100
+MISSED_RUNS_TO_CLOSE = 2  # SDD 13.2. E-07 decides the final number from the benchmark
 
 # The only fields whose change Job Engine is told about (SDD 13.1). Field and column names are the same.
 WATCHED_FIELDS = ("title", "location", "employment_type", "pay", "closes_at")
@@ -200,8 +201,12 @@ def _update(
         recipe_version=recipe_version,
     )
     event = None
-    changed: list[str] = []
-    if stored["detail_state"] != DetailState.FULL:
+    if stored["status"] == VacancyStatus.CLOSED:
+        # A return (SDD 13.2). A vacancy never delivered stays "new" once it becomes full (VAC-3).
+        values.update(status=VacancyStatus.OPEN, closed_at=None, changed_fields=[])
+        never_full = stored["detail_state"] != DetailState.FULL
+        event = VacancyEvent.NEW if never_full and state == DetailState.FULL else VacancyEvent.REOPENED
+    elif stored["detail_state"] != DetailState.FULL:
         # Never delivered, so there is nothing to flag: when it becomes full it is new (VAC-3).
         if state == DetailState.FULL:
             event = VacancyEvent.NEW
@@ -221,6 +226,25 @@ def _update(
     return event
 
 
+def _close_missing(conn: psycopg.Connection, site_id: int, seen: list[SeenJob], now: datetime) -> int:
+    """One more miss for each open vacancy this run did not see; close those at the limit (SDD 13.2)."""
+    closes = "missed_runs + 1 >= %(limit)s"
+    rows = conn.execute(
+        f"""
+        UPDATE vacancies SET missed_runs = missed_runs + 1,
+            status = CASE WHEN {closes} THEN 'closed' ELSE status END,
+            closed_at = CASE WHEN {closes} THEN %(now)s ELSE closed_at END,
+            last_event = CASE WHEN {closes} THEN 'closed' ELSE last_event END,
+            changed_fields = CASE WHEN {closes} THEN '{{}}' ELSE changed_fields END,
+            change_seq = CASE WHEN {closes} THEN nextval('vacancy_change_seq') ELSE change_seq END
+        WHERE site_id = %(site_id)s AND status = 'open' AND vacancy_key <> ALL(%(keys)s::text[])
+        RETURNING status
+        """,
+        {"limit": MISSED_RUNS_TO_CLOSE, "now": now, "site_id": site_id, "keys": [job.key for job in seen]},
+    ).fetchall()
+    return sum(row["status"] == VacancyStatus.CLOSED for row in rows)
+
+
 def apply_run_results(
     *,
     site_id: int,
@@ -230,11 +254,11 @@ def apply_run_results(
     dropped: int,
     before_first_complete_run: bool,
     now: datetime,
+    complete: bool = False,
 ) -> RunCounts:
-    """Write one run's jobs into `vacancies` in one transaction (SDD 8.6). Applying it twice changes nothing.
+    """Write one run's jobs into `vacancies` in one transaction (SDD 8.6, 13.1, 13.2).
 
-    A watched change of a full, open vacancy is flagged (SDD 13.1). It never closes a vacancy; that
-    comes with the closing rules (SDD 13.2).
+    Applying the seen jobs twice changes nothing. Only a `complete` run counts misses and closes (13.2).
     """
     _check(seen)
     min_chars = get_settings().scraper_min_description_chars
@@ -271,4 +295,6 @@ def apply_run_results(
                 )
                 new += event == VacancyEvent.NEW
                 changed += event == VacancyEvent.CHANGED
-    return RunCounts(seen=len(seen) + dropped, new=new, changed=changed, incomplete=incomplete + dropped)
+        closed = _close_missing(conn, site_id, seen, now) if complete else 0
+    incomplete += dropped
+    return RunCounts(seen=len(seen) + dropped, new=new, changed=changed, incomplete=incomplete, closed=closed)

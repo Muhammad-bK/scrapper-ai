@@ -61,9 +61,9 @@ With the `db` fixture. Call `apply_run_results` directly, and once through `coll
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_closing.py tests/test_vacancies_apply.py tests/test_collect.py` passes
-- [ ] `uv run python verify_s1.py` still passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_closing.py tests/test_vacancies_apply.py tests/test_collect.py` passes
+- [x] `uv run python verify_s1.py` still passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 

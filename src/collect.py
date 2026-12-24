@@ -103,6 +103,7 @@ def _collect(site_id: int, site: dict, fetcher: Fetcher | None, now: datetime) -
             dropped=listing.dropped,
             before_first_complete_run=not has_complete_run(site_id),
             now=now,
+            complete=decision.complete,
         )
     counts = counts.model_copy(
         update={
