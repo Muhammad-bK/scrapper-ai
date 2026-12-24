@@ -2,7 +2,7 @@
 
 The Job Scraper watches company careers pages so that nobody has to check them by hand. It is a companion service for Job Engine: Job Engine asks it for new jobs, and stays the judge of every job.
 
-> **Status, 19 December 2026:** requirements, design and tickets are complete. No code exists yet. The first piece of work is [T-001](docs/tickets/T-001-project-scaffold.md). The commands in this file describe how the finished service is run. Each one starts working when its ticket is done, and ticket T-308 re-checks this file against the real code.
+> **Status, 25 December 2026:** the code for stage S1 is built, and its check passes offline on invented pages. Stage S1 is **not complete**: no real site has been read yet. That is [T-306](docs/tickets/T-306-reference-site-recipe.md), and it waits for the owner. Progress is tracked in [PROJECT_SPEC.md](PROJECT_SPEC.md).
 
 ## How it works
 
@@ -62,60 +62,100 @@ uv sync
 cp .env.example .env
 ```
 
-Create the scraper's own database. It must not be Job Engine's database.
+Create the scraper's own database. It must not be Job Engine's database. Use one of these two ways.
 
 ```bash
-createdb job_scraper
+createdb job_scraper              # on your own PostgreSQL
+docker compose up -d postgres     # or: an optional PostgreSQL on port 5434, which creates the database itself
 ```
 
-If you have no PostgreSQL, the repository offers an optional one through Docker, on port 5434:
-
-```bash
-docker compose up -d postgres
-```
-
-Then set these in `.env`:
+Then set these in `.env`. With the Docker database, take the two database addresses from the top of [docker-compose.yml](docker-compose.yml).
 
 | Setting | What to put there |
 | --- | --- |
 | `DATABASE_URL` | The scraper's own database, for example `postgresql:///job_scraper` |
 | `TEST_DATABASE_URL` | A server where tests may create and drop throwaway databases, for example `postgresql:///postgres` |
-| `SCRAPER_SERVICE_TOKENS` | A long random token. Job Engine sends it with every call |
-| `SCRAPER_CONTACT` | A contact address or URL. It is shown to websites in the user agent, and is required before any real site is read |
+| `SCRAPER_SERVICE_TOKENS` | A long random token. Job Engine sends it with every call. Make one with `python3 -c 'import secrets; print(secrets.token_hex(32))'` |
+| `SCRAPER_CONTACT` | A contact address or URL. It is shown to websites in the user agent, and is required before any real site is read. Leave it empty until then |
 
 Apply the migrations:
 
 ```bash
-uv run python -m src.migrate
+uv run python -m src.migrate      # prints each file it applies, later: Database is up to date.
 ```
 
 ## Run stage S1
 
-Everything in stage S1 works from the terminal, with no AI.
+Everything in stage S1 works from the terminal, with no AI. The numbers `1` below are right on an empty database.
+
+[recipes/example.yaml](recipes/example.yaml) reads an **invented** site, so steps 1, 2 and 5 work as written, but steps 3 and 4 cannot read it. For those, use your own recipe for a real site that you are allowed to read, with that site's URL in step 1, and set `SCRAPER_CONTACT`. To see every step work without any website, run `verify_s1.py` (step 7).
 
 ```bash
 # 1. Add a site and a watch
 uv run python -m src.cli add-site --url https://careers.example.org/jobs --name "Example"
+#    site 1
 uv run python -m src.cli add-watch --site 1 --owner demo
+#    watch 1
 
-# 2. Load a hand-written recipe, try it, look at the sample
+# 2. Load a hand-written recipe
 uv run python -m src.cli load-recipe --site 1 --file recipes/example.yaml
-uv run python -m src.cli sample --site 1 --version 1
+#    recipe version 1 (proposed)
 
-# 3. Approve it, collect, and pull
+# 3. Real site only: try the recipe, look at the sample, approve it
+uv run python -m src.cli sample --site 1 --version 1
+#    counts such as "jobs_on_first_page: 3", any "problem:" lines, then the sampled titles
 uv run python -m src.cli approve --site 1 --version 1 --owner demo
+#    recipe version 1 is active
+
+# 4. Real site only: collect
 uv run python -m src.cli collect --site 1
+#    run 2: results, reason=none, seen=5 site_count=5 new=5 changed=0 closed=0 incomplete=1 pages=3 requests=8 bytes=4912
+
+# 5. Pull the watch's jobs
 uv run python -m src.cli pull --watch 1 --owner demo
+#    JSON with "cursor", "has_more", "vacancies", "coverage" and "last_run"; before a collection the list is empty
 ```
 
-Start the service for Job Engine:
+The numbers shown for steps 3 and 4 come from the invented pages in `data/fixtures/simple_html`. Yours will differ. With `SCRAPER_CONTACT` empty, `sample` and `collect` stop with `error: SCRAPER_CONTACT is not set` and read nothing.
+
+**6. Start the service** for Job Engine. While it runs, it also collects every approved site on its schedule. Set `SCRAPER_RUN_WORKER=false` in `.env` to stop that.
 
 ```bash
 uv run uvicorn src.api:app --host 127.0.0.1 --port 8100
+#    Uvicorn running on http://127.0.0.1:8100
+```
+
+In a second terminal, in the same folder:
+
+```bash
 curl http://127.0.0.1:8100/health
+#    {"status":"ok","version":"0.1.0"}
+curl -H "Authorization: Bearer $(grep '^SCRAPER_SERVICE_TOKENS=' .env | cut -d= -f2)" http://127.0.0.1:8100/v1/ping
+#    {"pong":true}
 ```
 
 The service listens on the local address only. It is never opened to the internet.
+
+**7. Check stage S1.** This needs `TEST_DATABASE_URL`, but no website and no AI. It makes a throwaway database and drops it.
+
+```bash
+uv run python verify_s1.py
+#    16 PASS lines, then: 16 of 16 checks passed (database job_scraper_test_... created and dropped)
+```
+
+## When the scraper is off
+
+Job Engine must treat a failed call as "no news": it keeps its cursor and tries again later. The scraper keeps no state about what Job Engine received, and a pull changes nothing, so a pull from the same cursor later delivers what was missed. Nothing is lost.
+
+## Troubleshooting
+
+| Problem | What you see | What to do |
+| --- | --- | --- |
+| Database missing | A traceback ending in `psycopg.OperationalError: ... database "job_scraper" does not exist` | Create the database, or correct `DATABASE_URL` in `.env` |
+| Token missing | `/health` answers, but `/v1/...` answers 401, `The token is missing or wrong.` | Set `SCRAPER_SERVICE_TOKENS`, restart the service, and send the same token |
+| `SCRAPER_CONTACT` missing | `error: SCRAPER_CONTACT is not set` | Set it to a real contact address or URL |
+| robots.txt disallows | `problem: The list page could not be read: robots_disallowed (robots.txt does not allow this path).` | The site does not allow this page. Do not work around it: leave the site out |
+| Unknown key in the recipe | `error: script: Extra inputs are not permitted` (the key's name comes first) | Remove or rename that key. See [recipes/README.md](recipes/README.md) |
 
 ## Checks
 
@@ -123,9 +163,9 @@ The service listens on the local address only. It is never opened to the interne
 uv run ruff check src tests     # style and simple mistakes
 uv run pytest                   # unit tests, offline, on throwaway databases
 uv run python verify_s1.py      # stage S1, end to end, offline
-uv run python verify_s2.py      # stage S2, with a fake AI
-uv run python verify_r1.py      # the pilot feature set
 ```
+
+`verify_s2.py` (stage S2) and `verify_r1.py` (the pilot feature set) do not exist yet. They come with their tickets.
 
 No check needs the internet or an AI key. Tests that do are marked `live` or `paid`, and are skipped unless someone asks for them by name.
 

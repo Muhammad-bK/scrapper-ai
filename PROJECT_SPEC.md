@@ -22,11 +22,11 @@ Last updated: 25 December 2026.
 | --- | --- |
 | Requirements | Complete. SRD version 1.2 |
 | Design | Complete. SDD version 1.3 |
-| Tickets | Written: 93, none started |
-| Code | None yet. The first ticket is [T-001](docs/tickets/T-001-project-scaffold.md) |
-| Tests | None yet |
+| Tickets | Written: 93. The status of each is in [docs/tickets/README.md](docs/tickets/README.md) |
+| Code | Stage S1 is built, except the run on a real site (T-306). Some later-stage parts exist too |
+| Tests | `uv run pytest`: 1651 passed, 1 skipped, 9 deselected. `uv run python verify_s1.py`: 16 of 16 checks passed (both 2026-12-25) |
 | Hosting | Not decided. Nothing in this repository needs a cloud service |
-| Job Engine's side | Not started. Its work is listed in the SRD, and its tickets are kept outside this public repository |
+| Job Engine's side | The new source is built on Job Engine's branch `feat/scraper-source`, not merged. The work is listed in the SRD, and its tickets are kept outside this public repository |
 
 One mechanism was tried before the design was written: connecting only to a checked address, with Job Engine's version of `httpx`. It works. See [docs/TECH_STACK.md](docs/TECH_STACK.md).
 
@@ -73,9 +73,9 @@ Release 1 is all nine rows. Work goes top to bottom, except that the experiment 
 | ID | Milestone | Stage | Depends on | State and starting evidence | Work remaining and exit evidence |
 | --- | --- | --- | --- | --- | --- |
 | M0 | Foundation | S1 | — | **Done** (2026-12-25). T-001 to T-008 merged. `uv run pytest`: 424 passed, 8 skipped (modules not built yet), 1 deselected (`paid`). The `checks` workflow is green on GitHub (run 51666646516) and failed on a deliberate failing test on a temporary branch | None |
-| M1 | Engine core | S1 | M0 | Not started. The address-pinning mechanism was tried by hand and works | T-101 to T-116. Exit: the hostile-page suite passes |
-| M2 | Collection and vacancies | S1 | M1 | Not started | T-201 to T-212. Exit: a fixture site is collected, filtered and pulled in tests |
-| M3 | Stage S1 complete | S1 | M2 | Not started | T-301 to T-308. Exit: `verify_s1.py` passes, and `docs/evidence/S1-reference-site.md` shows the collected count equal to the site's count |
+| M1 | Engine core | S1 | M0 | **Done** (2026-12-25). T-101 to T-116 merged. `uv run pytest tests/test_hostile.py`: 58 passed | None |
+| M2 | Collection and vacancies | S1 | M1 | **Done** (2026-12-25). T-201 to T-212 merged. `uv run pytest tests/test_collect.py tests/test_matching.py tests/test_vacancies_apply.py tests/test_vacancies_pull.py tests/test_worker.py`: 117 passed. `uv run python verify_s1.py` collects, filters and pulls a fixture site | None |
+| M3 | Stage S1 complete | S1 | M2 | **Not complete** (2026-12-25). T-301 to T-305 and T-307 merged. `uv run python verify_s1.py`: 16 of 16 checks passed. The runbook of T-308 is in [README.md](README.md). No real site has been read | T-306, which needs the owner, then the close-out of T-308. Exit: `docs/evidence/S1-reference-site.md` (not written yet) shows the collected count equal to the site's count |
 | ME | Experiment | S0 | M1, parts of M2 and M4 | Not started. Needs the owner for the site list and the paid AI test | E-01 to E-07. Exit: `docs/evidence/S0-report.md` answers every S0 pass mark, and the working numbers are decided |
 | M4 | AI set-up | S2 | M3 | Not started | T-401 to T-417. Exit: `verify_s2.py` passes, and `docs/evidence/S2-live-acceptance.md` shows one real site set up inside the caps |
 | M5 | Schedule and life cycle | R1 | M4 | Not started | T-501 to T-513. Exit: unit tests for schedule, changes, closing, retention, switches and isolation pass |
@@ -97,6 +97,16 @@ These come from the SRD. A stage is done only when its marks are met and the evi
 | S2 | One custom-built site goes from URL to approved recipe inside the caps | T-417 | No |
 | S2 | The AI sees no search criteria, owner ids or keys | T-410, T-411, T-416 | No |
 | R1 | Measures M1 to M7 hold for 14 days on at least 5 sites and 2 users | T-702 | Yes |
+
+## Stage S1 pass marks
+
+Stage S1 is not complete. This is what the scraper meets alone, and what still waits.
+
+| Pass mark | Scraper side | Job Engine side |
+| --- | --- | --- |
+| Reference-site jobs reach Job Engine, and the collected count equals the site's count | **Not met.** Waits for T-306 (owner) | Its new source adapter: built on branch `feat/scraper-source`, not merged |
+| Matched plus held-back equals collected. No AI call | Met on invented pages: `uv run python verify_s1.py`, 16 of 16 checks passed (T-307) | — |
+| Job Engine works fully with the scraper off | Written: [When the scraper is off](README.md#when-the-scraper-is-off) | Its own check. Job Engine's side is not merged yet |
 
 ## Release 1 acceptance
 
