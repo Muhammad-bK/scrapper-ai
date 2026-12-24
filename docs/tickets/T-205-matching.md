@@ -73,9 +73,9 @@ Using Python's `re` is fine in this file. The keywords are escaped and are never
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_matching.py` passes, with at least 22 tests
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] The module is pure: no database, no network, no settings
+- [x] `uv run pytest tests/test_matching.py` passes, with at least 22 tests
+- [x] `uv run ruff check src tests` reports no problems
+- [x] The module is pure: no database, no network, no settings
 
 ## Not in this ticket
 

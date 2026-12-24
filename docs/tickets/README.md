@@ -111,7 +111,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | [T-202](T-202-sites-and-watches.md) | Sites, watches and shared criteria | T-004, T-006, T-201 | Medium | — | done |
 | [T-203](T-203-recipe-storage.md) | Recipe storage and decisions | T-202, T-101 | Medium | — | todo |
 | [T-204](T-204-run-records-and-outcome.md) | Run records and outcome | T-202, T-114, T-005 | Medium | — | todo |
-| [T-205](T-205-matching.md) | The loose filter | T-202 | Small | — | todo |
+| [T-205](T-205-matching.md) | The loose filter | T-202 | Small | — | done |
 | [T-206](T-206-applying-run-results.md) | Applying run results to vacancies | T-201, T-204 | Large | — | todo |
 | [T-207](T-207-collection-run.md) | A collection run | T-108, T-115, T-203, T-205, T-206 | Large | — | todo |
 | [T-208](T-208-pull.md) | Pulling vacancies | T-205, T-206 | Medium | — | todo |
