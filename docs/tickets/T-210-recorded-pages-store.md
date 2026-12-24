@@ -67,8 +67,8 @@ With the `db` fixture, a site and a saved recipe:
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_page_store.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_page_store.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 
