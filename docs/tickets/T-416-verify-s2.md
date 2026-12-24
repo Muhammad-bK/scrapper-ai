@@ -52,9 +52,9 @@ Fixture `hostile_ai`: a hand-made list page whose visible text and a comment bot
 
 ## Done when
 
-- [ ] `uv run python verify_s2.py` prints 19 `PASS` lines and exits with 0
-- [ ] No database named `job_scraper_test_*` is left behind
-- [ ] `uv run ruff check .` reports no problems
+- [x] `uv run python verify_s2.py` prints 19 `PASS` lines and exits with 0
+- [x] No database named `job_scraper_test_*` is left behind
+- [x] `uv run ruff check .` reports no problems
 
 ## Not in this ticket
 

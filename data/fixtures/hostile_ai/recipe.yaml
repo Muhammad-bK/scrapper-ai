@@ -1,0 +1,19 @@
+schema_version: 1
+start_urls:
+  - https://jobs.tidewhistle.example.test/openings
+listing:
+  format: html
+  item: {css: "li.role"}
+  fields:
+    - {name: title, css: "a.role-link"}
+    - {name: url, css: "a.role-link", attr: href}
+    - {name: location, css: "span.town"}
+  pagination: {kind: none}
+  count: {css: "strong#open-count", regex: "(\\d+)"}
+  anchors:
+    - {css: "ul#roles"}
+detail:
+  format: html
+  fields:
+    - {name: description, css: "div.role-text"}
+notes: "Invented site for tests. Its list page tries to instruct the AI; the policy code refuses it."

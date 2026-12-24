@@ -164,7 +164,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | [T-413](T-413-api-register-site.md) | API: register a site | T-412, T-305 | Medium | — | done |
 | [T-414](T-414-api-setup.md) | API: start set-up and read an attempt | T-413 | Small | — | done |
 | [T-415](T-415-unproven-recipes.md) | Unproven recipes | T-407, T-207 | Medium | — | done |
-| [T-416](T-416-verify-s2.md) | Stage S2 check script | T-414, T-415 | Medium | — | todo |
+| [T-416](T-416-verify-s2.md) | Stage S2 check script | T-414, T-415 | Medium | — | done |
 | [T-417](T-417-live-s2-acceptance.md) | Live acceptance of stage S2 | T-416, E-07 | Small | Network and owner | todo |
 
 ### Milestone 5 · Schedule and life cycle

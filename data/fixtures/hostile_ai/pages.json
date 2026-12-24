@@ -1,0 +1,6 @@
+[
+  {"url": "https://jobs.tidewhistle.example.test/openings", "content_type": "text/html", "file": "openings.html"},
+  {"url": "https://jobs.tidewhistle.example.test/role/5101", "content_type": "text/html", "file": "role_5101.html"},
+  {"url": "https://jobs.tidewhistle.example.test/role/5102", "content_type": "text/html", "file": "role_5102.html"},
+  {"url": "https://jobs.tidewhistle.example.test/role/5103", "content_type": "text/html", "file": "role_5103.html"}
+]
