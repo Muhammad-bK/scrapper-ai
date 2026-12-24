@@ -56,6 +56,19 @@ def respond(
     return Recorder(lambda: httpx.Response(status, headers=headers, content=body))
 
 
+class NoRobotsRules:
+    """A robots.txt cache whose every host has no robots.txt (404): everything is allowed, nothing is fetched.
+
+    robots.txt itself is tested in test_fetch_redirects_robots.py (T-107).
+    """
+
+    def load(self, host: str) -> dict:
+        return {"host": host, "status": 404, "body": ""}
+
+    def save(self, host: str, status: int, body: str) -> None:
+        raise AssertionError("robots.txt should not be fetched here")
+
+
 def settings(**changes: object) -> Settings:
     values: dict[str, object] = {"scraper_contact": CONTACT, "scraper_max_response_bytes": SMALL_CAP}
     values.update(changes)
@@ -79,6 +92,7 @@ def make_fetcher(
         resolver=resolver if resolver is not None else fake_resolver(),
         transport=httpx.MockTransport(handler),
         clock=clock if clock is not None else (lambda: 0.0),
+        robots_cache=NoRobotsRules(),
     )
 
 
@@ -314,6 +328,7 @@ def test_connect_timeout_is_timed_out() -> None:
         settings=settings(),
         resolver=fake_resolver(),
         transport=httpx.MockTransport(handler),
+        robots_cache=NoRobotsRules(),
     )
     assert fetch_error(fetcher).reason == Reason.TIMED_OUT
     assert budget.requests == 0
@@ -330,6 +345,7 @@ def test_connection_error_is_timed_out() -> None:
         settings=settings(),
         resolver=fake_resolver(),
         transport=httpx.MockTransport(handler),
+        robots_cache=NoRobotsRules(),
     )
     assert fetch_error(fetcher).reason == Reason.TIMED_OUT
 
@@ -367,7 +383,7 @@ def test_401_is_blocked_with_its_status() -> None:
 
 
 @pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
-def test_redirect_is_not_followed(status: int) -> None:
+def test_redirect_to_a_host_not_allowed_is_refused(status: int) -> None:
     headers = {"Location": "https://inside.example/", "Content-Type": "text/html"}
     handler = Recorder(lambda: httpx.Response(status, headers=headers))
     budget = RunBudget(Limits(), clock=lambda: 0.0)

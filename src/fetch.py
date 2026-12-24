@@ -3,13 +3,15 @@
 ``LiveFetcher.get`` checks the URL and the host, looks the host up once, and connects to that checked
 address only. It sends ``GET`` with three headers (``Host``, ``User-Agent``, ``Accept``), no cookies and
 no proxy, reads a capped amount in a capped time, and reports every problem as a ``FetchError`` with a
-fixed reason. Redirects and robots.txt come in T-107; pacing, the daily cap and the stop switches in T-108.
+fixed reason. Before every request, and again for every redirect hop, the URL, the host, robots.txt and
+the address are all checked again (T-107). Pacing, the daily cap and the stop switches come in T-108.
 """
 
 import codecs
 import time
 from collections.abc import Callable
 from typing import Literal, Protocol
+from urllib.parse import urljoin
 
 import httpx
 from pydantic import BaseModel
@@ -18,7 +20,8 @@ from src.budget_run import RunBudget
 from src.config import Settings, get_settings
 from src.logsafe import scrub
 from src.models import Reason
-from src.netguard import Resolver, host_allowed, parse_target, pinned_url, resolve_public
+from src.netguard import Resolver, Target, host_allowed, parse_target, pinned_url, resolve_public
+from src.robots import allowed, load_cached, robots_url, save_cached
 
 USER_AGENT_NAME = "JobScraper/0.1"
 MAX_READ_SECONDS = 60.0
@@ -97,6 +100,28 @@ def _decode(body: bytes, charset: str | None) -> str:
     return body.decode(encoding, errors="replace")
 
 
+class RobotsCache(Protocol):
+    def load(self, host: str) -> dict | None: ...
+
+    def save(self, host: str, status: int, body: str) -> None: ...
+
+
+class DatabaseRobotsCache:
+    """The default robots.txt cache: the ``robots_cache`` table, rows kept for 24 hours (SDD 6.5)."""
+
+    def load(self, host: str) -> dict | None:
+        return load_cached(host)
+
+    def save(self, host: str, status: int, body: str) -> None:
+        save_cached(host, status, body)
+
+
+# A robots.txt fetch that failed in one of these ways counts as status 0: nothing is allowed for this
+# run. It is kept in memory only, never saved. Any other failure (a refused URL or address, a missing
+# contact) is raised as it is and not recorded.
+_ROBOTS_RECORDED_FAILURES = frozenset({Reason.TIMED_OUT, Reason.UNSUPPORTED})
+
+
 class LiveFetcher:
     """The real fetcher. Sends ``GET`` only; it has no method for any other verb."""
 
@@ -111,6 +136,7 @@ class LiveFetcher:
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
+        robots_cache: RobotsCache | None = None,
     ):
         self.site_id = site_id
         self.allowed_hosts = list(allowed_hosts)
@@ -120,13 +146,61 @@ class LiveFetcher:
         self._transport = transport
         self._sleep = sleep
         self._clock = clock
+        self._robots_cache: RobotsCache = robots_cache if robots_cache is not None else DatabaseRobotsCache()
+        self._robots_rows: dict[str, dict] = {}  # host -> row, so robots.txt is looked up once per run
 
-    def get(self, url: str, accept: Literal["html", "json"] = "html") -> FetchResult:
+    def _check_target(self, url: str, redirect_status: int | None) -> Target:
+        """Steps 3 and 4 for one URL. ``redirect_status`` is set when the URL came from a redirect."""
+        try:
+            target = parse_target(url)
+        except ValueError as exc:
+            raise FetchError(Reason.VALIDATION_FAILED, str(exc), redirect_status) from exc
+        if not host_allowed(target.host, self.allowed_hosts):
+            if redirect_status is None:
+                raise FetchError(Reason.VALIDATION_FAILED, "host not allowed")
+            # T-405 reads the host name from this detail.
+            detail = f"redirect to a host that is not allowed: {target.host}"
+            raise FetchError(Reason.VALIDATION_FAILED, detail, redirect_status)
+        return target
+
+    def _robots_row(self, target: Target) -> dict:
+        """The robots.txt answer for the target's host: from memory, the cache, or one fresh request."""
+        row = self._robots_rows.get(target.host)
+        if row is not None:
+            return row
+        row = self._robots_cache.load(target.host)
+        if row is None:
+            # robots.txt itself is not checked against robots.txt, and its redirects are not followed:
+            # a redirect status is "any other status", so nothing is allowed.
+            try:
+                status, _headers, text, _bytes_read = self._request_once(
+                    robots_url(target.scheme, target.host), "html"
+                )
+            except FetchError as exc:
+                if exc.reason not in _ROBOTS_RECORDED_FAILURES:
+                    raise
+                # SDD 6.5: a time-out means nothing is allowed for this run only. It is kept in memory
+                # on this fetcher and not saved, so the next run asks for robots.txt again.
+                status, text = 0, ""
+            else:
+                self._robots_cache.save(target.host, status, text)
+            row = {"host": target.host, "status": status, "body": text}
+        self._robots_rows[target.host] = row
+        return row
+
+    def _check_robots(self, target: Target, url: str) -> None:
+        """Step 5: robots.txt for the host must allow this URL for agent ``JobScraper``."""
+        row = self._robots_row(target)
+        if not allowed(row["status"], row["body"] or "", url):
+            raise FetchError(Reason.ROBOTS_DISALLOWED, "robots.txt does not allow this path")
+
+    def _request_once(self, url: str, accept: Literal["html", "json"]) -> tuple[int, dict, str, int]:
+        """One GET to a checked address (steps 3, 4 and 8 to 10). Returns status, headers, text, bytes read.
+
+        Raises nothing for any status: only for a refused URL, a time-out, a connection error, a
+        compressed body or a body that is too large. Header names in the returned dict are lower case.
+        """
         settings = self._settings
-
-        limit = self.budget.exhausted()
-        if limit is not None:
-            raise FetchError(Reason.LIMIT_REACHED, limit)
 
         try:
             target = parse_target(url)
@@ -194,7 +268,7 @@ class LiveFetcher:
                             raise FetchError(Reason.TIMED_OUT, "reading the response took too long")
                         chunks.append(chunk)
                     status = response.status_code
-                    raw_content_type = response.headers.get("Content-Type", "")
+                    response_headers = {name.lower(): value for name, value in response.headers.items()}
                     charset = response.charset_encoding
         except httpx.TransportError as exc:  # includes httpx.TimeoutException
             raise FetchError(Reason.TIMED_OUT, f"{type(exc).__name__}: {exc}") from exc
@@ -204,12 +278,40 @@ class LiveFetcher:
             if got_response:
                 self.budget.charge(bytes_read)
 
-        if status in REDIRECT_STATUSES:
-            raise FetchError(Reason.VALIDATION_FAILED, "redirects are not followed yet", status)
+        return status, response_headers, _decode(b"".join(chunks), charset), bytes_read
+
+    def get(self, url: str, accept: Literal["html", "json"] = "html") -> FetchResult:
+        max_redirects = self._settings.scraper_max_redirects
+        redirect_status: int | None = None  # the status of the redirect that led to ``url``
+        hops = 0
+        while True:
+            limit = self.budget.exhausted()
+            if limit is not None:
+                raise FetchError(Reason.LIMIT_REACHED, limit)
+
+            # Every hop starts again from the scheme: host allowed, robots.txt, then the address.
+            target = self._check_target(url, redirect_status)
+            self._check_robots(target, url)
+            status, headers, text, bytes_read = self._request_once(url, accept)
+
+            if status not in REDIRECT_STATUSES:
+                break
+            location = headers.get("location", "").strip()
+            if not location:
+                raise FetchError(Reason.VALIDATION_FAILED, "redirect without location", status)
+            if hops >= max_redirects:
+                raise FetchError(Reason.VALIDATION_FAILED, "too many redirects", status)
+            try:
+                url = urljoin(url, location)
+            except ValueError as exc:
+                raise FetchError(Reason.VALIDATION_FAILED, "redirect location is not valid", status) from exc
+            redirect_status = status
+            hops += 1
+
         if status != 200:
             raise FetchError(_status_reason(status), f"status {status}", status)
 
-        content_type = raw_content_type.split(";", 1)[0].strip().lower()
+        content_type = headers.get("content-type", "").split(";", 1)[0].strip().lower()
         if not content_type_allowed(content_type):
             raise FetchError(Reason.UNSUPPORTED, "content type", status)
 
@@ -217,7 +319,7 @@ class LiveFetcher:
             url=url,
             status=status,
             content_type=content_type,
-            text=_decode(b"".join(chunks), charset),
+            text=text,
             bytes_read=bytes_read,
         )
 

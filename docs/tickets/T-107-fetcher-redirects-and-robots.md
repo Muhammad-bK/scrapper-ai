@@ -44,7 +44,7 @@ Add a constructor argument `robots_cache`, an object with `load(host) -> dict | 
 Before each request (and each redirect hop), for the target host:
 
 1. `row = robots_cache.load(host)`.
-2. If there is none: fetch `robots_url(scheme, host)` with `_request_once`. Use the status it returns as it is: a 404 is recorded as 404, and the status table and the content-type check are not applied to robots.txt. A `FetchError` (time-out, connection error, too large) is recorded as status `0` with an empty text. Call `robots_cache.save` with the status and the text. Redirects of robots.txt itself are not followed: treat a redirect status as "anything else".
+2. If there is none: fetch `robots_url(scheme, host)` with `_request_once`. Use the status it returns as it is: a 404 is recorded as 404, and the status table and the content-type check are not applied to robots.txt. A time-out or a too-large or compressed answer means nothing on that site is allowed **for this run** (SDD 6.5): keep it in the fetcher's memory and do not save it. Other `FetchError`s (a refused address, a missing contact, the budget) are raised as they are. For a real HTTP answer, call `robots_cache.save` with the status and the text. (Changed during implementation: the first version saved a time-out for 24 hours, which disagreed with SDD 6.5. See ASSUMPTIONS.) Redirects of robots.txt itself are not followed: treat a redirect status as "anything else".
 3. If `allowed(status, body, url)` is false: raise `FetchError(Reason.ROBOTS_DISALLOWED, "robots.txt does not allow this path")`.
 
 Within one `LiveFetcher` object, keep the row in memory after the first load, so robots.txt is looked up once per host per run.
@@ -74,8 +74,8 @@ robots.txt:
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_fetch_one.py tests/test_fetch_redirects_robots.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_fetch_one.py tests/test_fetch_redirects_robots.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 
