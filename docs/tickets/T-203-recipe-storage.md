@@ -67,9 +67,9 @@ With the `db` fixture and a site whose `allowed_hosts` is `["careers.example.tes
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_recipes.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] At no point can a site have two `active` recipes
+- [x] `uv run pytest tests/test_recipes.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] At no point can a site have two `active` recipes
 
 ## Not in this ticket
 
