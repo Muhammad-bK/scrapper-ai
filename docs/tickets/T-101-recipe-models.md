@@ -53,9 +53,9 @@ Build one valid recipe as a Python dict (use the example in SDD 5.1). Each test 
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_recipe_models.py` passes, with at least 20 tests
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] The models match SDD 5.2 name for name
+- [x] `uv run pytest tests/test_recipe_models.py` passes, with at least 20 tests
+- [x] `uv run ruff check src tests` reports no problems
+- [x] The models match SDD 5.2 name for name
 
 ## Not in this ticket
 
