@@ -5,7 +5,7 @@ its own short connection, and the list and detail passes run between them.
 This module must never import ``src.llm``, directly or through another module (AGENTS.md 6).
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from src.budget_run import RunBudget
 from src.config import get_settings
@@ -39,6 +39,9 @@ from src.sites import active_watches, get_site, is_stopped, record_site_result, 
 from src.tasks import enqueue
 from src.vacancies import SeenJob, apply_run_results, known_vacancies
 
+REREAD_AFTER_DAYS = 7  # COL-7
+REREAD_PER_RUN = 50
+
 # Only these outcomes may write to `vacancies`. Any other run leaves every vacancy as it was.
 _APPLIED_OUTCOMES = (Outcome.RESULTS, Outcome.PARTIAL_COVERAGE, Outcome.SUCCESSFUL_EMPTY)
 _RETRY_STATES = (DetailState.INCOMPLETE, DetailState.LISTED_ONLY)
@@ -61,6 +64,19 @@ def qualifies(title: str, total_seen: int, watches: list[dict], size_limit: int)
     if total_seen <= size_limit:
         return True
     return any(title_could_match(watch["criteria"], title) for watch in watches)
+
+
+def due_for_reread(keys: list[str], known: dict[str, dict], now: datetime) -> list[int]:
+    """The positions in `keys` of the full jobs last read too long ago, the oldest read first (COL-7)."""
+    oldest_allowed = now - timedelta(days=REREAD_AFTER_DAYS)
+    due = [
+        index
+        for index, key in enumerate(keys)
+        if key in known
+        and known[key]["detail_state"] == DetailState.FULL
+        and known[key]["detail_fetched_at"] < oldest_allowed
+    ]
+    return sorted(due, key=lambda index: known[keys[index]]["detail_fetched_at"])
 
 
 def collect_site(site_id: int, fetcher: Fetcher | None = None, now: datetime | None = None) -> int:
@@ -102,7 +118,7 @@ def _collect(site_id: int, site: dict, fetcher: Fetcher | None, now: datetime) -
         return run_id
     known = known_vacancies(site_id)
     watches = active_watches(site_id)
-    seen, details_left = _read_details(recipe, listing, fetcher, budget, known, watches)
+    seen, details_left = _read_details(recipe, listing, fetcher, budget, known, watches, now)
 
     decision = decide_outcome(
         stopped=False,
@@ -195,6 +211,7 @@ def _read_details(
     budget: RunBudget,
     known: dict[str, dict],
     watches: list[dict],
+    now: datetime,
 ) -> tuple[list[SeenJob], int]:
     """Run the detail pass for the jobs that need it (SDD 8.5). Returns the seen jobs and `details_left`."""
     jobs = listing.jobs
@@ -219,15 +236,18 @@ def _read_details(
             and qualifies(job.fields["title"], total_seen, watches, size_limit)
         ]
         picked.sort(key=lambda index: keys[index][0] in known)  # stable: new keys first, then the rest
-        for position, index in enumerate(picked):
+        # Weekly re-reads come last and are never counted in `details_left`: they wait for the next run.
+        stale = due_for_reread([key for key, _ in keys], known, now)
+        rereads = [index for index in stale if index not in picked][:REREAD_PER_RUN]
+        for position, index in enumerate([*picked, *rereads]):
             if budget.exhausted() is not None:
-                details_left += len(picked) - position
+                details_left += max(len(picked) - position, 0)
                 break
             result = detail_pass(recipe, jobs[index], fetcher, budget)
             if result.error_reason is None:
                 read[index] = (result.fields, True, True)
             elif result.error_reason == Reason.LIMIT_REACHED:
-                details_left += 1
+                details_left += position < len(picked)
             else:
                 read[index] = (dict(jobs[index].fields), True, False)
 

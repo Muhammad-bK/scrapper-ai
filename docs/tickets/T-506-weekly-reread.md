@@ -55,8 +55,8 @@ With the `db` fixture and `simple_html`.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_reread.py tests/test_collect.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_reread.py tests/test_collect.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 
