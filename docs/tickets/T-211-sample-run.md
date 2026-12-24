@@ -88,8 +88,8 @@ Guards:
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_sample.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_sample.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 
