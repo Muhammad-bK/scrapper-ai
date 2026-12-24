@@ -192,6 +192,20 @@ def run_worker(args: argparse.Namespace) -> int:
     return 0
 
 
+def export_openapi(args: argparse.Namespace) -> int:
+    """Write the service interface to a file, the copy that Job Engine builds against (SDD 10.2)."""
+    from src.api import app  # Only this command needs the service.
+
+    content = json.dumps(app.openapi(), indent=2, sort_keys=True) + "\n"
+    out = Path(args.out)
+    try:
+        out.write_text(content, encoding="utf-8")
+    except OSError as exc:
+        raise ValueError(f"cannot write {out}: {exc.strerror}") from exc
+    print(f"wrote {_line(out)}")
+    return 0
+
+
 # --- The parser. ---
 
 
@@ -254,6 +268,9 @@ def _build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--out", required=True, help="a file path inside data/recorded/")
 
     command("run-worker", run_worker, "Run the worker in this terminal until Ctrl-C.")
+
+    sub = command("export-openapi", export_openapi, "Write the service interface as an OpenAPI file.")
+    sub.add_argument("--out", default=str(PROJECT_ROOT / "docs" / "openapi.json"), help="the file to write")
     return parser
 
 
@@ -273,7 +290,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command is None:
         parser.print_help()
         return 2
-    migrate()
+    if args.command != "export-openapi":  # It reads the code only, so it needs no database.
+        migrate()
     try:
         return args.handler(args)
     except NotFound:

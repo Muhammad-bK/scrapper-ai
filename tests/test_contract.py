@@ -1,0 +1,87 @@
+"""The written copy of the service interface and the code agree (ticket T-305, SDD 10.2, DEL-5, DEL-6)."""
+
+import json
+import re
+
+import pytest
+from fastapi.testclient import TestClient
+
+from src.api import app
+from src.config import PROJECT_ROOT, reset_settings_cache
+
+CONTRACT_FILE = PROJECT_ROOT / "docs" / "openapi.json"
+CHANGED = (
+    "The interface changed. Run: uv run python -m src.cli export-openapi, "
+    "then review the diff of docs/openapi.json."
+)
+# The keys of one vacancy in the example of SDD 10.2.
+VACANCY_KEYS = {
+    "site_id",
+    "vacancy_key",
+    "key_strength",
+    "event",
+    "status",
+    "title",
+    "url",
+    "canonical_url",
+    "company",
+    "location",
+    "description",
+    "posting_id",
+    "posted_at",
+    "source_updated_at",
+    "closes_at",
+    "employment_type",
+    "work_arrangement",
+    "department",
+    "pay",
+    "language",
+    "first_seen",
+    "last_seen",
+    "present_at_setup",
+    "changed_fields",
+    "recipe_version",
+}
+
+
+def _contract() -> dict:
+    return json.loads(CONTRACT_FILE.read_text(encoding="utf-8"))
+
+
+def _statuses_without_a_header(monkeypatch: pytest.MonkeyPatch) -> dict[tuple[str, str], int]:
+    """Call every route of the code with no header. A path part gets the dummy value 1."""
+    # With a token configured, a refusal comes from the missing header. No database is reached.
+    monkeypatch.setenv("SCRAPER_SERVICE_TOKENS", "contract-test")
+    reset_settings_cache()
+    # Not used as a context manager, so the lifespan (migration and worker) does not run.
+    client = TestClient(app)
+    return {
+        (method.upper(), path): client.request(method, re.sub(r"\{[^}]+\}", "1", path)).status_code
+        for path, operations in app.openapi()["paths"].items()
+        for method in operations
+    }
+
+
+def test_contract_matches_code() -> None:
+    assert _contract() == json.loads(json.dumps(app.openapi())), CHANGED
+
+
+def test_every_v1_route_needs_a_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    statuses = {
+        route: status
+        for route, status in _statuses_without_a_header(monkeypatch).items()
+        if route[1].startswith("/v1")
+    }
+    assert statuses
+    assert {route: status for route, status in statuses.items() if status != 401} == {}
+
+
+def test_health_is_open(monkeypatch: pytest.MonkeyPatch) -> None:
+    statuses = _statuses_without_a_header(monkeypatch)
+    assert {route: status for route, status in statuses.items() if status != 401} == {
+        ("GET", "/health"): 200
+    }
+
+
+def test_pull_shape() -> None:
+    assert set(_contract()["components"]["schemas"]["VacancyOut"]["properties"]) == VACANCY_KEYS

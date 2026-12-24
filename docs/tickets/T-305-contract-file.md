@@ -37,9 +37,9 @@ The four tests above.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_contract.py` passes
-- [ ] `docs/openapi.json` is committed, and running `export-openapi` again changes nothing
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_contract.py` passes
+- [x] `docs/openapi.json` is committed, and running `export-openapi` again changes nothing
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 
