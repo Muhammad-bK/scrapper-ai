@@ -98,8 +98,8 @@ With the `db` fixture, one active site, owners `u1` and `u2` both watching it.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_api_watch.py tests/test_contract.py tests/test_scheduler.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_api_watch.py tests/test_contract.py tests/test_scheduler.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 

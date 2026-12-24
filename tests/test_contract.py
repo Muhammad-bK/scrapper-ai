@@ -115,3 +115,24 @@ def test_setup_routes() -> None:
         "attempt_id", "site_id", "kind", "state", "max_cost_usd", "spent_usd", "calls", "fetches",
         "recipe_version", "report", "started_at", "finished_at",
     }  # fmt: skip
+
+
+def test_watch_routes() -> None:
+    contract = _contract()
+    watch, schemas = contract["paths"]["/v1/watches/{watch_id}"], contract["components"]["schemas"]
+    schema = watch["patch"]["responses"]["200"]["content"]["application/json"]["schema"]
+    assert schema == {"$ref": "#/components/schemas/WatchOut"}
+    assert "content" not in watch["delete"]["responses"]["204"]
+    params = [p for p in watch["delete"]["parameters"] if p["in"] != "header"]
+    assert [(p["name"], p["in"], p["required"]) for p in params] == [
+        ("watch_id", "path", True), ("owner_id", "query", True),
+    ]  # fmt: skip
+    assert set(schemas["UpdateWatchRequest"]["properties"]) == {
+        "owner_id", "criteria", "interval_seconds", "clear_interval", "status",
+    }  # fmt: skip
+    assert schemas["UpdateWatchRequest"]["required"] == ["owner_id"]
+    assert schemas["UpdateWatchRequest"]["additionalProperties"] is False
+    assert set(schemas["WatchOut"]["properties"]) == {
+        "watch_id", "site_id", "status", "criteria", "interval_seconds", "site_state",
+        "site_interval_seconds", "cursor_reset",
+    }  # fmt: skip

@@ -1064,6 +1064,59 @@
         "title": "TaskState",
         "type": "string"
       },
+      "UpdateWatchRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "clear_interval": {
+            "default": false,
+            "title": "Clear Interval",
+            "type": "boolean"
+          },
+          "criteria": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Criteria"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "interval_seconds": {
+            "anyOf": [
+              {
+                "maximum": 604800.0,
+                "minimum": 3600.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Seconds"
+          },
+          "owner_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WatchStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "owner_id"
+        ],
+        "title": "UpdateWatchRequest",
+        "type": "object"
+      },
       "VacancyEvent": {
         "enum": [
           "new",
@@ -1334,6 +1387,66 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "WatchOut": {
+        "properties": {
+          "criteria": {
+            "$ref": "#/components/schemas/Criteria"
+          },
+          "cursor_reset": {
+            "title": "Cursor Reset",
+            "type": "boolean"
+          },
+          "interval_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Seconds"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "site_interval_seconds": {
+            "title": "Site Interval Seconds",
+            "type": "integer"
+          },
+          "site_state": {
+            "$ref": "#/components/schemas/SiteState"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WatchStatus"
+          },
+          "watch_id": {
+            "title": "Watch Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "watch_id",
+          "site_id",
+          "status",
+          "criteria",
+          "interval_seconds",
+          "site_state",
+          "site_interval_seconds",
+          "cursor_reset"
+        ],
+        "title": "WatchOut",
+        "type": "object"
+      },
+      "WatchStatus": {
+        "enum": [
+          "active",
+          "paused"
+        ],
+        "title": "WatchStatus",
+        "type": "string"
       }
     }
   },
@@ -2103,6 +2216,129 @@
           }
         },
         "summary": "Read Task"
+      }
+    },
+    "/v1/watches/{watch_id}": {
+      "delete": {
+        "description": "Remove a watch and its criteria (PRV-2).",
+        "operationId": "remove_watch_v1_watches__watch_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "watch_id",
+            "required": true,
+            "schema": {
+              "title": "Watch Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "title": "Owner Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Watch"
+      },
+      "patch": {
+        "description": "Change what a watch shares or how often, or pause and resume it (REG-6, COL-6, DEL-1).",
+        "operationId": "change_watch_v1_watches__watch_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "watch_id",
+            "required": true,
+            "schema": {
+              "title": "Watch Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Watch"
       }
     },
     "/v1/watches/{watch_id}/vacancies": {

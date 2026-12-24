@@ -30,6 +30,8 @@ from src.api_models import (
     StartSetupOut,
     StartSetupRequest,
     TaskOut,
+    UpdateWatchRequest,
+    WatchOut,
 )
 from src.auth import require_service_token
 from src.budget import attempt_spent, month_totals, price_for
@@ -42,7 +44,7 @@ from src.recipe_io import parse_recipe, recipe_errors
 from src.recipes import decide_recipe, failed_checks, get_active_recipe, get_recipe, save_recipe
 from src.runs import get_run
 from src.setup_flow import start_setup
-from src.sites import get_site, owner_watches_site, register_site
+from src.sites import delete_watch, get_site, owner_watches_site, register_site, update_watch
 from src.tasks import enqueue, get_task, open_task
 from src.worker import start_in_background, stop_background
 
@@ -352,6 +354,29 @@ def pull_vacancies(
     if result is None:
         raise ApiError(404, "not_found", "Not found.")
     return PullOut(**result.model_dump())
+
+
+@v1.patch("/watches/{watch_id}")
+def change_watch(watch_id: int, body: UpdateWatchRequest) -> WatchOut:
+    """Change what a watch shares or how often, or pause and resume it (REG-6, COL-6, DEL-1)."""
+    result = update_watch(
+        watch_id,
+        body.owner_id,
+        criteria=body.criteria,
+        interval_seconds=body.interval_seconds,
+        clear_interval=body.clear_interval,
+        status=body.status,
+    )
+    if result is None:
+        raise ApiError(404, "not_found", "Not found.")
+    return WatchOut(**result)
+
+
+@v1.delete("/watches/{watch_id}", status_code=204)
+def remove_watch(watch_id: int, owner_id: Annotated[OwnerId, Query()]) -> None:
+    """Remove a watch and its criteria (PRV-2)."""
+    if not delete_watch(watch_id, owner_id):
+        raise ApiError(404, "not_found", "Not found.")
 
 
 # Keep this last: every route on v1 is declared above it.

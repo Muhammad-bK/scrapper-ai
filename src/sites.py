@@ -5,16 +5,28 @@ A watch knows its owner only as an opaque id chosen by Job Engine, plus the crit
 """
 
 import re
+from contextlib import nullcontext
 from datetime import datetime
 from urllib.parse import urlsplit
 
 import psycopg
 from psycopg.types.json import Jsonb
 
+from src.config import get_settings
 from src.db import connection
 from src.identity import normalize_site_url
-from src.models import Criteria, Outcome, Reason, RecipeState, SiteState, TaskKind, WatchStatus
+from src.models import (
+    Criteria,
+    Outcome,
+    Reason,
+    RecipeState,
+    RunKind,
+    SiteState,
+    TaskKind,
+    WatchStatus,
+)
 from src.netguard import parse_target
+from src.scheduler import MAX_INTERVAL_SECONDS, MIN_INTERVAL_SECONDS
 from src.tasks import enqueue
 
 _OWNER_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
@@ -259,3 +271,120 @@ def register_site(
         "already_known": already_known,
         "task_id": enqueue(TaskKind.ASSESS, site["id"]) if assess else None,
     }
+
+
+def update_watch(
+    watch_id: int,
+    owner_id: str,
+    *,
+    criteria: Criteria | None = None,
+    interval_seconds: int | None = None,
+    clear_interval: bool = False,
+    status: WatchStatus | None = None,
+) -> dict | None:
+    """Change the given values of this owner's watch. None when the watch is missing or someone else's.
+
+    `clear_interval` wins over `interval_seconds`. `cursor_reset` in the answer says the criteria differ
+    from the stored ones, so the watch has to be pulled from cursor 0 again.
+    """
+    with connection() as conn:
+        watch = _lock_watch(conn, watch_id, owner_id)
+        if watch is None:
+            return None
+        cursor_reset = criteria is not None and criteria != Criteria.model_validate(watch["criteria"])
+        watch = conn.execute(
+            "UPDATE watches SET criteria = COALESCE(%(criteria)s, criteria),"
+            " interval_seconds = CASE WHEN %(clear)s THEN NULL"
+            " ELSE COALESCE(%(interval)s, interval_seconds) END,"
+            " status = COALESCE(%(status)s, status)"
+            " WHERE id = %(watch)s RETURNING *",
+            {
+                "criteria": None if criteria is None else Jsonb(criteria.model_dump()),
+                "clear": clear_interval,
+                "interval": interval_seconds,
+                "status": status,
+                "watch": watch_id,
+            },
+        ).fetchone()
+        refresh_site_after_watch_change(watch["site_id"], conn)
+        site = conn.execute(
+            "SELECT state, interval_seconds FROM sites WHERE id = %s", (watch["site_id"],)
+        ).fetchone()
+    return {
+        "watch_id": watch_id,
+        "site_id": watch["site_id"],
+        "status": watch["status"],
+        "criteria": watch["criteria"],
+        "interval_seconds": watch["interval_seconds"],
+        "site_state": site["state"],
+        "site_interval_seconds": site["interval_seconds"],
+        "cursor_reset": cursor_reset,
+    }
+
+
+def delete_watch(watch_id: int, owner_id: str) -> bool:
+    """Delete this owner's watch and its criteria. False when it is missing or someone else's."""
+    with connection() as conn:
+        watch = _lock_watch(conn, watch_id, owner_id)
+        if watch is None:
+            return False
+        conn.execute("DELETE FROM watches WHERE id = %s", (watch_id,))
+        refresh_site_after_watch_change(watch["site_id"], conn)
+    return True
+
+
+def _lock_watch(conn: psycopg.Connection, watch_id: int, owner_id: str) -> dict | None:
+    """The owner's watch, with its site and then itself locked: the order `register_site` takes them."""
+    mine = "SELECT * FROM watches WHERE id = %s AND owner_id = %s"
+    watch = conn.execute(mine, (watch_id, owner_id)).fetchone()
+    if watch is None:
+        return None
+    conn.execute("SELECT 1 FROM sites WHERE id = %s FOR UPDATE", (watch["site_id"],))
+    return conn.execute(f"{mine} FOR UPDATE", (watch_id, owner_id)).fetchone()
+
+
+def refresh_site_after_watch_change(site_id: int, conn: psycopg.Connection | None = None) -> None:
+    """Bring the site's state, interval and next run in line with its watches (ticket T-509).
+
+    Pass the connection that changed the watch, so that both happen in one transaction.
+    """
+    with nullcontext(conn) if conn is not None else connection() as conn:
+        site = conn.execute("SELECT * FROM sites WHERE id = %s FOR UPDATE", (site_id,)).fetchone()
+        watches = conn.execute(
+            "SELECT count(*) AS total, count(*) FILTER (WHERE status = %(active)s) AS active,"
+            " min(interval_seconds) FILTER (WHERE status = %(active)s) AS shortest"
+            " FROM watches WHERE site_id = %(site)s",
+            {"active": WatchStatus.ACTIVE, "site": site_id},
+        ).fetchone()
+
+        state = site["state"]
+        if watches["total"] == 0:
+            state = SiteState.RETIRED
+        elif watches["active"] == 0:
+            if state in (SiteState.ACTIVE, SiteState.NEEDS_ATTENTION):
+                state = SiteState.PAUSED
+        elif state in (SiteState.PAUSED, SiteState.RETIRED):
+            recipe = conn.execute(
+                "SELECT 1 FROM recipes WHERE site_id = %s AND state = %s", (site_id, RecipeState.ACTIVE)
+            ).fetchone()
+            state = SiteState.ACTIVE if recipe else SiteState.REGISTERED
+
+        # The rule of `scheduler.site_interval`, read on this connection so it sees the uncommitted change.
+        interval = watches["shortest"] or get_settings().scraper_default_interval_seconds
+        interval = max(MIN_INTERVAL_SECONDS, min(MAX_INTERVAL_SECONDS, interval))
+        conn.execute(
+            "UPDATE sites SET state = %s, state_reason = %s, interval_seconds = %s, updated_at = now()"
+            " WHERE id = %s",
+            (state, site["state_reason"] if state == site["state"] else None, interval, site_id),
+        )
+        # A site that needs attention is retried daily, whatever its interval (SDD 11.3).
+        if state != SiteState.NEEDS_ATTENTION:
+            # A shorter interval pulls the next run forward, never into the past. No finished run: no change.
+            conn.execute(
+                "UPDATE sites s SET next_run_at = due.at"
+                " FROM (SELECT GREATEST(max(finished_at) + make_interval(secs => %(interval)s), now()) AS at"
+                " FROM runs WHERE site_id = %(site)s AND kind = %(kind)s"
+                " HAVING max(finished_at) IS NOT NULL) AS due"
+                " WHERE s.id = %(site)s AND s.next_run_at > due.at",
+                {"interval": interval, "site": site_id, "kind": RunKind.COLLECT},
+            )

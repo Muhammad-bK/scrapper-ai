@@ -23,6 +23,7 @@ from src.models import (
     TaskState,
     VacancyEvent,
     VacancyStatus,
+    WatchStatus,
 )
 
 OwnerId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
@@ -219,3 +220,24 @@ class SetupOfferOut(BaseModel):
     cap_usd: Decimal
     site_month_left_usd: Decimal
     total_month_left_usd: Decimal
+
+
+class UpdateWatchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    owner_id: OwnerId
+    criteria: Criteria | None = None
+    interval_seconds: int | None = Field(default=None, ge=3600, le=604800)
+    clear_interval: bool = False
+    status: WatchStatus | None = None
+
+
+class WatchOut(BaseModel):
+    watch_id: int
+    site_id: int
+    status: WatchStatus
+    criteria: Criteria
+    interval_seconds: int | None
+    site_state: SiteState
+    site_interval_seconds: int
+    cursor_reset: bool
