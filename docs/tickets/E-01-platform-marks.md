@@ -63,9 +63,9 @@ This is a label only. It decides nothing by itself. Which platforms Job Engine r
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_platforms.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] `src/platforms.py` imports nothing from the project
+- [x] `uv run pytest tests/test_platforms.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] `src/platforms.py` imports nothing from the project
 
 ## Not in this ticket
 
