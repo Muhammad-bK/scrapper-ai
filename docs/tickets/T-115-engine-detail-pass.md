@@ -69,9 +69,9 @@ Other cases:
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_engine_list.py tests/test_engine_detail.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] `src/engine.py` is under 300 lines
+- [x] `uv run pytest tests/test_engine_list.py tests/test_engine_detail.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] `src/engine.py` is under 300 lines
 
 ## Not in this ticket
 

@@ -100,7 +100,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | [T-112](T-112-reading-values.md) | Reading values from a page | T-101, T-110, T-111 | Medium | — | done |
 | [T-113](T-113-structured-data.md) | Structured job data | T-112, T-109 | Small | — | done |
 | [T-114](T-114-engine-list-pass.md) | Engine: list pass | T-112, T-109 | Large | — | done |
-| [T-115](T-115-engine-detail-pass.md) | Engine: detail pass | T-114, T-113 | Medium | — | todo |
+| [T-115](T-115-engine-detail-pass.md) | Engine: detail pass | T-114, T-113 | Medium | — | done |
 | [T-116](T-116-hostile-page-suite.md) | Hostile-page suite | T-108, T-115 | Medium | — | todo |
 
 ### Milestone 2 · Collection and vacancies

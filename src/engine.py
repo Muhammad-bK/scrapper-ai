@@ -1,9 +1,11 @@
 """The engine: replays a recipe over a site with no AI and no database (SDD 7).
 
-It receives a fetcher and never opens a connection itself. This module holds the list pass (SDD 7.1).
+It receives a fetcher and never opens a connection itself. This module holds the list pass (SDD 7.1)
+and the detail pass (SDD 7.2).
 """
 
 from typing import Any, Literal
+from urllib.parse import quote
 
 from pydantic import BaseModel
 
@@ -12,6 +14,10 @@ from src.extract import extract_value, marker_present, parse_document, read_coun
 from src.fetch import Fetcher, FetchError
 from src.logsafe import scrub
 from src.models import Pagination, Reason, Recipe
+from src.structured import fields_from_posting, find_job_postings
+from src.textclean import main_text
+
+_DESCRIPTION_CHARS = 50_000
 
 
 class ListedJob(BaseModel):
@@ -29,6 +35,13 @@ class ListResult(BaseModel):
     stopped_by: Literal["end", "limit", "error"]
     error_reason: Reason | None = None
     error_status: int | None = None
+    error_detail: str | None = None
+
+
+class DetailResult(BaseModel):
+    fields: dict[str, str]
+    anchors_ok: bool
+    error_reason: Reason | None = None
     error_detail: str | None = None
 
 
@@ -169,3 +182,67 @@ def _stop_with_error(result: ListResult, reason: Reason, detail: str, status: in
     result.error_reason = reason
     result.error_status = status
     result.error_detail = scrub(detail, 300)
+
+
+def detail_url(recipe: Recipe, job: ListedJob) -> str:
+    """The job's own page: `detail.url_template` filled with its URL-encoded `posting_id`, else its `url`.
+
+    A job with no `posting_id` value falls back to its `url`, so no request goes to a half-filled template.
+    """
+    template = recipe.detail.url_template if recipe.detail is not None else None
+    posting_id = job.fields.get("posting_id")
+    if template is not None and posting_id:
+        return template.replace("{posting_id}", quote(posting_id, safe=""))
+    return job.fields["url"]
+
+
+def detail_pass(recipe: Recipe, job: ListedJob, fetcher: Fetcher, budget: RunBudget) -> DetailResult:
+    """Read one job's own page and return the list fields with the detail fields laid on top."""
+    detail = recipe.detail
+    if detail is None:
+        return DetailResult(fields=dict(job.fields), anchors_ok=True)
+    limit = budget.exhausted()
+    if limit is not None:
+        return DetailResult(
+            fields=dict(job.fields), anchors_ok=True, error_reason=Reason.LIMIT_REACHED, error_detail=limit
+        )
+
+    fmt = detail.format
+    try:
+        page = fetcher.get(detail_url(recipe, job), accept=fmt)
+    except FetchError as exc:
+        return _detail_error(job, exc.reason, exc.detail)
+    try:
+        doc = parse_document(page.text, fmt)
+    except ValueError as exc:
+        return _detail_error(job, Reason.STRUCTURE_CHANGED, str(exc))
+    for marker in detail.anchors:
+        if not marker_present(doc, page.text, marker, fmt):
+            return _detail_error(job, Reason.STRUCTURE_CHANGED, "anchor missing on a job page")
+
+    found: dict[str, str] = {}
+    for rule in detail.fields:
+        if rule.main_text:
+            value = (main_text(page.text) or "")[:_DESCRIPTION_CHARS]
+        else:
+            value = extract_value(doc, rule, fmt, base_url=page.url, field=rule.name) or ""
+        if value:
+            found[rule.name] = value
+
+    if fmt == "html" and detail.structured_data != "off":
+        postings = find_job_postings(page.text)
+        if postings:
+            structured = fields_from_posting(postings[0])
+            if detail.structured_data == "prefer":
+                found.update(structured)
+            else:
+                found = {**structured, **found}
+
+    return DetailResult(fields={**job.fields, **found}, anchors_ok=True)
+
+
+def _detail_error(job: ListedJob, reason: Reason, detail: str) -> DetailResult:
+    """The list fields unchanged, with the reason the job page could not be read."""
+    return DetailResult(
+        fields=dict(job.fields), anchors_ok=False, error_reason=reason, error_detail=scrub(detail, 300)
+    )
