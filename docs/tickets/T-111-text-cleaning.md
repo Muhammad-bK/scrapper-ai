@@ -59,8 +59,8 @@ def looks_like_html(value: str) -> bool: ...
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_textclean.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_textclean.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 
