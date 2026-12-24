@@ -126,7 +126,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | --- | --- | --- | --- | --- | --- |
 | [T-301](T-301-api-recipes.md) | API: recipes | T-007, T-203, T-209, T-211 | Medium | — | done |
 | [T-302](T-302-api-collections-tasks-runs.md) | API: collections, tasks and runs | T-301, T-207 | Small | — | done |
-| [T-303](T-303-api-pull.md) | API: pull | T-301, T-208, T-207 | Small | — | todo |
+| [T-303](T-303-api-pull.md) | API: pull | T-301, T-208, T-207 | Small | — | done |
 | [T-304](T-304-operator-commands.md) | Operator commands | T-207, T-208, T-211, T-212, T-102 | Medium | — | todo |
 | [T-305](T-305-contract-file.md) | Contract file and its test | T-301, T-302, T-303, T-304 | Small | — | todo |
 | [T-306](T-306-reference-site-recipe.md) | Hand-written recipe for the reference site | T-304 | Medium | Network and owner | todo |

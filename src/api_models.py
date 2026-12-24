@@ -5,8 +5,10 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from src.delivery import Coverage
 from src.models import (
     Completeness,
+    KeyStrength,
     Outcome,
     Reason,
     RecipeOrigin,
@@ -15,6 +17,8 @@ from src.models import (
     SiteState,
     TaskKind,
     TaskState,
+    VacancyEvent,
+    VacancyStatus,
 )
 
 OwnerId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
@@ -104,3 +108,51 @@ class RunOut(BaseModel):
     requests: int
     bytes: int
     detail: str | None
+
+
+class VacancyOut(BaseModel):
+    """One vacancy of a pull, with the keys of the example in SDD 10.2."""
+
+    site_id: int
+    vacancy_key: str
+    key_strength: KeyStrength
+    event: VacancyEvent
+    status: VacancyStatus
+    title: str
+    url: str
+    canonical_url: str
+    company: str
+    location: str | None
+    description: str | None
+    posting_id: str | None
+    posted_at: str | None
+    source_updated_at: str | None
+    closes_at: str | None
+    employment_type: str | None
+    work_arrangement: str | None
+    department: str | None
+    pay: str | None
+    language: str | None
+    first_seen: datetime
+    last_seen: datetime
+    present_at_setup: bool
+    changed_fields: list[str]
+    recipe_version: int
+
+
+class LastRunOut(BaseModel):
+    run_id: int
+    finished_at: datetime | None
+    outcome: Outcome | None
+    reason: Reason
+    completeness: Completeness | None
+    seen_count: int
+    site_count: int | None
+
+
+class PullOut(BaseModel):
+    cursor: int
+    has_more: bool
+    vacancies: list[VacancyOut]
+    coverage: Coverage
+    last_run: LastRunOut | None

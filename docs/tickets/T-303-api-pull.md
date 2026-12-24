@@ -100,8 +100,8 @@ Same set-up as T-301. Fill the site by running `collect_site` with the `simple_h
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_api_pull.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_api_pull.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 

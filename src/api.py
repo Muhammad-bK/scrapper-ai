@@ -19,12 +19,14 @@ from src.api_models import (
     LoadRecipeRequest,
     OwnerId,
     OwnerRequest,
+    PullOut,
     RecipeOut,
     RunOut,
     TaskOut,
 )
 from src.auth import require_service_token
 from src.config import get_settings
+from src.delivery import pull
 from src.migrate import migrate
 from src.models import RecipeOrigin, RecipeState, TaskKind
 from src.recipe_io import parse_recipe, recipe_errors
@@ -232,6 +234,20 @@ def read_run(run_id: int, owner_id: Annotated[OwnerId, Query()]) -> RunOut:
         raise ApiError(404, "not_found", "Not found.")
     require_watch(row["site_id"], owner_id)
     return RunOut(run_id=row["id"], **{key: row[key] for key in RunOut.model_fields if key in row})
+
+
+@v1.get("/watches/{watch_id}/vacancies")
+def pull_vacancies(
+    watch_id: int,
+    owner_id: Annotated[OwnerId, Query()],
+    cursor: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=500)] = 200,
+) -> PullOut:
+    """One watch's matching vacancies after a cursor (DEL-3, DEL-4, DEL-5)."""
+    result = pull(watch_id, owner_id, cursor, limit)
+    if result is None:
+        raise ApiError(404, "not_found", "Not found.")
+    return PullOut(**result.model_dump())
 
 
 # Keep this last: every route on v1 is declared above it.
