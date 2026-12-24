@@ -60,8 +60,8 @@ The fetcher and the engine import `RunBudget` from this module.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_budget_run.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_budget_run.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 
