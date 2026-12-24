@@ -37,6 +37,72 @@
         "title": "Coverage",
         "type": "object"
       },
+      "Criteria": {
+        "additionalProperties": false,
+        "properties": {
+          "employment_types": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Employment Types",
+            "type": "array"
+          },
+          "excluded_title_keywords": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Excluded Title Keywords",
+            "type": "array"
+          },
+          "languages": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "locations": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Locations",
+            "type": "array"
+          },
+          "remote": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remote"
+          },
+          "role_keywords": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Role Keywords",
+            "type": "array"
+          },
+          "seniority": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Seniority",
+            "type": "array"
+          }
+        },
+        "title": "Criteria",
+        "type": "object"
+      },
       "DecisionOut": {
         "properties": {
           "site_id": {
@@ -403,6 +469,122 @@
         ],
         "title": "RecipeState",
         "type": "string"
+      },
+      "RegisterSiteOut": {
+        "properties": {
+          "already_known": {
+            "title": "Already Known",
+            "type": "boolean"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "site_state": {
+            "$ref": "#/components/schemas/SiteState"
+          },
+          "state_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Reason"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "watch_id": {
+            "title": "Watch Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "site_id",
+          "watch_id",
+          "site_state",
+          "state_reason",
+          "already_known",
+          "task_id"
+        ],
+        "title": "RegisterSiteOut",
+        "type": "object"
+      },
+      "RegisterSiteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "criteria": {
+            "$ref": "#/components/schemas/Criteria",
+            "default": {
+              "employment_types": [],
+              "excluded_title_keywords": [],
+              "languages": [],
+              "locations": [],
+              "role_keywords": [],
+              "seniority": []
+            }
+          },
+          "extra_hosts": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Extra Hosts",
+            "type": "array"
+          },
+          "interval_seconds": {
+            "anyOf": [
+              {
+                "maximum": 604800.0,
+                "minimum": 3600.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Seconds"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "owner_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "url": {
+            "maxLength": 2000,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner_id",
+          "url"
+        ],
+        "title": "RegisterSiteRequest",
+        "type": "object"
       },
       "RunKind": {
         "enum": [
@@ -1076,6 +1258,73 @@
           }
         },
         "summary": "Read Run"
+      }
+    },
+    "/v1/sites": {
+      "post": {
+        "description": "Add a careers URL and this owner's watch on it. A site already held is reused (REG-1, REG-5).",
+        "operationId": "register_v1_sites_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterSiteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterSiteOut"
+                }
+              }
+            },
+            "description": "The site was already known."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterSiteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Register"
       }
     },
     "/v1/sites/{site_id}/collections": {

@@ -85,8 +85,8 @@ Run `uv run python -m src.cli export-openapi` and commit `docs/openapi.json`.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_api_register.py tests/test_contract.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_api_register.py tests/test_contract.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 

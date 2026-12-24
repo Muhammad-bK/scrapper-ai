@@ -85,3 +85,14 @@ def test_health_is_open(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_pull_shape() -> None:
     assert set(_contract()["components"]["schemas"]["VacancyOut"]["properties"]) == VACANCY_KEYS
+
+
+def test_register_route() -> None:
+    contract = _contract()
+    operation = contract["paths"]["/v1/sites"]["post"]
+    for status in ("200", "201"):
+        schema = operation["responses"][status]["content"]["application/json"]["schema"]
+        assert schema == {"$ref": "#/components/schemas/RegisterSiteOut"}
+    assert set(contract["components"]["schemas"]["RegisterSiteOut"]["properties"]) == {
+        "site_id", "watch_id", "site_state", "state_reason", "already_known", "task_id",
+    }  # fmt: skip

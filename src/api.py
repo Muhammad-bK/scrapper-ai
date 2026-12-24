@@ -7,7 +7,7 @@ from collections.abc import Awaitable
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, nullcontext
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, FastAPI, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
@@ -21,6 +21,8 @@ from src.api_models import (
     OwnerRequest,
     PullOut,
     RecipeOut,
+    RegisterSiteOut,
+    RegisterSiteRequest,
     RunOut,
     TaskOut,
 )
@@ -32,7 +34,7 @@ from src.models import RecipeOrigin, RecipeState, TaskKind
 from src.recipe_io import parse_recipe, recipe_errors
 from src.recipes import decide_recipe, failed_checks, get_active_recipe, get_recipe, save_recipe
 from src.runs import get_run
-from src.sites import get_site, owner_watches_site
+from src.sites import get_site, owner_watches_site, register_site
 from src.tasks import enqueue, get_task, open_task
 from src.worker import start_in_background, stop_background
 
@@ -146,6 +148,24 @@ def _recipe_or_404(site_id: int, version: int) -> dict:
 def _recipe_out(row: dict, task_id: int | None = None) -> RecipeOut:
     return RecipeOut(**{key: row[key] for key in RecipeOut.model_fields if key in row},
                      recipe=row["body"], task_id=task_id)
+
+
+@v1.post(
+    "/sites",
+    status_code=201,
+    responses={200: {"model": RegisterSiteOut, "description": "The site was already known."}},
+)
+def register(body: RegisterSiteRequest, response: Response) -> RegisterSiteOut:
+    """Add a careers URL and this owner's watch on it. A site already held is reused (REG-1, REG-5)."""
+    try:
+        result = register_site(
+            body.owner_id, body.url, body.name, body.criteria, body.extra_hosts, body.interval_seconds
+        )
+    except ValueError as exc:
+        raise ApiError(400, "invalid_request", str(exc)) from exc
+    if result["already_known"]:
+        response.status_code = 200
+    return RegisterSiteOut(**result)
 
 
 @v1.post("/sites/{site_id}/recipes", status_code=201)

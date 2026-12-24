@@ -13,11 +13,17 @@ from psycopg.types.json import Jsonb
 
 from src.db import connection
 from src.identity import normalize_site_url
-from src.models import Criteria, Outcome, Reason, SiteState, WatchStatus
+from src.models import Criteria, Outcome, Reason, RecipeState, SiteState, TaskKind, WatchStatus
+from src.netguard import parse_target
+from src.tasks import enqueue
 
 _OWNER_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 FAILURE_LIMIT = 3  # failed runs in a row before a site needs attention (COL-8)
 _FAILED_OUTCOMES = (Outcome.TOTAL_FAILURE, Outcome.AUTHENTICATION_ERROR)
+_MAX_HOSTS = 10
+_BAD_URL = "that URL cannot be used"
+# States without a working recipe: registering such a site again is how a user tries again (SDD 12.1).
+_TRY_AGAIN = (SiteState.REGISTERED, SiteState.UNSUPPORTED)
 
 
 def _check_owner_id(owner_id: str) -> None:
@@ -160,3 +166,96 @@ def is_stopped(site_id: int) -> bool:
             (site_id,),
         ).fetchone()
     return row["stopped"]
+
+
+def _extra_host(host: str) -> str:
+    """One extra host in its stored spelling. Anything but a plain public host name is refused."""
+    host = host.lower().removesuffix(".")
+    try:
+        parsed = parse_target(f"https://{host}/").host
+    except ValueError as exc:
+        raise ValueError(_BAD_URL) from exc
+    # "name/path", "name?query" and "name:443" parse too, but they are not host names.
+    if parsed != host:
+        raise ValueError(_BAD_URL)
+    return host
+
+
+def _with_extra_hosts(hosts: list[str], extra_hosts: list[str]) -> list[str]:
+    merged = list(dict.fromkeys([*hosts, *(_extra_host(host) for host in extra_hosts)]))
+    if len(merged) > _MAX_HOSTS:
+        raise ValueError(f"a site can have at most {_MAX_HOSTS} approved hosts")
+    return merged
+
+
+def register_site(
+    owner_id: str,
+    url: str,
+    name: str | None,
+    criteria: Criteria,
+    extra_hosts: list[str],
+    interval_seconds: int | None,
+) -> dict:
+    """Add this owner's watch on a careers URL, creating the site when it is new (SDD 12.1, REG-5).
+
+    The site and the watch are written in one transaction. The `assess` task is queued after it, when the
+    worker can see the site. If that step is lost, registering again queues it.
+    """
+    _check_owner_id(owner_id)
+    try:
+        clean = normalize_site_url(url)
+        host = parse_target(clean).host  # also refuses a host written as an address
+    except ValueError as exc:
+        raise ValueError(_BAD_URL) from exc
+
+    with connection() as conn:
+        site = conn.execute("SELECT * FROM sites WHERE url = %s FOR UPDATE", (clean,)).fetchone()
+        already_known = site is not None
+        if site is None:
+            hosts = _with_extra_hosts([host], extra_hosts)
+            site = conn.execute(
+                "INSERT INTO sites (url, name, allowed_hosts) VALUES (%s, %s, %s)"
+                " ON CONFLICT (url) DO NOTHING RETURNING *",
+                (clean, (name or "").strip() or host, hosts),
+            ).fetchone()
+            if site is None:  # another call created it just now
+                already_known = True
+                site = conn.execute("SELECT * FROM sites WHERE url = %s FOR UPDATE", (clean,)).fetchone()
+
+        watch_id = conn.execute(
+            "INSERT INTO watches (site_id, owner_id, criteria, interval_seconds) VALUES (%s, %s, %s, %s)"
+            " ON CONFLICT (site_id, owner_id) DO UPDATE"
+            " SET criteria = EXCLUDED.criteria, interval_seconds = EXCLUDED.interval_seconds"
+            " RETURNING id",
+            (site["id"], owner_id, Jsonb(criteria.model_dump()), interval_seconds),
+        ).fetchone()["id"]
+
+        state, state_reason, hosts = site["state"], site["state_reason"], site["allowed_hosts"]
+        assess = not already_known or state in _TRY_AGAIN
+        if already_known and assess:
+            state, state_reason = SiteState.REGISTERED, None
+            hosts = _with_extra_hosts(hosts, extra_hosts)
+        elif state in (SiteState.RETIRED, SiteState.PAUSED):
+            found = conn.execute(
+                "SELECT EXISTS (SELECT 1 FROM watches WHERE site_id = %s AND status = %s) AS watched,"
+                " EXISTS (SELECT 1 FROM recipes WHERE site_id = %s AND state = %s) AS has_recipe",
+                (site["id"], WatchStatus.ACTIVE, site["id"], RecipeState.ACTIVE),
+            ).fetchone()
+            if found["watched"]:
+                state = SiteState.ACTIVE if found["has_recipe"] else SiteState.REGISTERED
+                state_reason = None
+        if (state, state_reason, hosts) != (site["state"], site["state_reason"], site["allowed_hosts"]):
+            conn.execute(
+                "UPDATE sites SET state = %s, state_reason = %s, allowed_hosts = %s, updated_at = now()"
+                " WHERE id = %s",
+                (state, state_reason, hosts, site["id"]),
+            )
+
+    return {
+        "site_id": site["id"],
+        "watch_id": watch_id,
+        "site_state": state,
+        "state_reason": state_reason,
+        "already_known": already_known,
+        "task_id": enqueue(TaskKind.ASSESS, site["id"]) if assess else None,
+    }

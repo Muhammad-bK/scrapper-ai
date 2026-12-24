@@ -3,11 +3,12 @@
 from datetime import datetime
 from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from src.delivery import Coverage
 from src.models import (
     Completeness,
+    Criteria,
     KeyStrength,
     Outcome,
     Reason,
@@ -33,6 +34,26 @@ class ApiError(Exception):
         self.code = code
         self.message = message
         self.details = list(details or [])
+
+
+class RegisterSiteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    owner_id: OwnerId
+    url: str = Field(max_length=2000)
+    name: str | None = Field(default=None, max_length=200)
+    criteria: Criteria = Criteria()
+    extra_hosts: list[str] = Field(default_factory=list, max_length=5)
+    interval_seconds: int | None = Field(default=None, ge=3600, le=604800)
+
+
+class RegisterSiteOut(BaseModel):
+    site_id: int
+    watch_id: int
+    site_state: SiteState
+    state_reason: str | None
+    already_known: bool
+    task_id: int | None
 
 
 class LoadRecipeRequest(BaseModel):
