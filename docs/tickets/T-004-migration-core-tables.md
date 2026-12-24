@@ -39,9 +39,9 @@ All tests use the `db` fixture.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_schema.py` passes
-- [ ] `uv run python -m src.migrate --status` shows `0001_core.sql`
-- [ ] The SQL in the file and in SDD 4.4 are the same, statement for statement
+- [x] `uv run pytest tests/test_schema.py` passes
+- [x] `uv run python -m src.migrate --status` shows `0001_core.sql`
+- [x] The SQL in the file and in SDD 4.4 are the same, statement for statement
 
 ## Not in this ticket
 
