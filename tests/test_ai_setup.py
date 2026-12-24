@@ -478,11 +478,16 @@ def test_steps_hold_no_prompt_no_notes_and_no_query_string(priced: str) -> None:
 
 
 def _open_transactions() -> int:
-    """Other connections to this test database that are inside a transaction right now."""
+    """Other client connections to this test database that are inside a transaction right now.
+
+    Only client backends count: PostgreSQL's own autovacuum workers also open transactions on the
+    database now and then, and they are not ours.
+    """
     with connection() as conn:
         return conn.execute(
             "SELECT count(*) AS n FROM pg_stat_activity"
             " WHERE datname = current_database() AND pid <> pg_backend_pid() AND xact_start IS NOT NULL"
+            " AND backend_type = 'client backend'"
         ).fetchone()["n"]
 
 
