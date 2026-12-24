@@ -1,0 +1,19 @@
+# Optional: a local PostgreSQL 17 for development and tests. You may use any PostgreSQL instead.
+# Start it with: docker compose up -d postgres
+# Matching settings for your .env:
+#   DATABASE_URL=postgresql://jobscraper:jobscraper@127.0.0.1:5434/job_scraper
+#   TEST_DATABASE_URL=postgresql://jobscraper:jobscraper@127.0.0.1:5434/postgres
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: jobscraper
+      POSTGRES_PASSWORD: jobscraper
+      POSTGRES_DB: job_scraper
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - scraper_pgdata:/var/lib/postgresql/data
+
+volumes:
+  scraper_pgdata:

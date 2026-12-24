@@ -42,10 +42,10 @@ Create the empty project so that `uv sync`, `uv run pytest` and `uv run ruff che
 
 ## Done when
 
-- [ ] `uv sync` finishes with no error
-- [ ] `uv run pytest` reports 1 passed
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] `uv.lock` is committed and `.env` is not
+- [x] `uv sync` finishes with no error
+- [x] `uv run pytest` reports 1 passed
+- [x] `uv run ruff check src tests` reports no problems
+- [x] `uv.lock` is committed and `.env` is not
 
 ## Not in this ticket
 
