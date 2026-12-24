@@ -87,9 +87,9 @@ Rule check:
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_collect.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] `src/collect.py` is under 250 lines
+- [x] `uv run pytest tests/test_collect.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] `src/collect.py` is under 250 lines
 
 ## Not in this ticket
 

@@ -113,7 +113,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | [T-204](T-204-run-records-and-outcome.md) | Run records and outcome | T-202, T-114, T-005 | Medium | — | done |
 | [T-205](T-205-matching.md) | The loose filter | T-202 | Small | — | done |
 | [T-206](T-206-applying-run-results.md) | Applying run results to vacancies | T-201, T-204 | Large | — | done |
-| [T-207](T-207-collection-run.md) | A collection run | T-108, T-115, T-203, T-205, T-206 | Large | — | todo |
+| [T-207](T-207-collection-run.md) | A collection run | T-108, T-115, T-203, T-205, T-206 | Large | — | done |
 | [T-208](T-208-pull.md) | Pulling vacancies | T-205, T-206 | Medium | — | todo |
 | [T-209](T-209-task-queue.md) | Task queue | T-004, T-005, T-006 | Medium | — | done |
 | [T-210](T-210-recorded-pages-store.md) | Recorded pages store | T-203, T-109, T-114 | Medium | — | done |
