@@ -44,9 +44,9 @@ With the `db` fixture:
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_migration_ai.py tests/test_word_lists.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] `0001_core.sql` is unchanged
+- [x] `uv run pytest tests/test_migration_ai.py tests/test_word_lists.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] `0001_core.sql` is unchanged
 
 ## Not in this ticket
 

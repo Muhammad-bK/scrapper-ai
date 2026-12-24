@@ -113,6 +113,25 @@ class TaskState(StrEnum):
     FAILED = "failed"
 
 
+class AttemptKind(StrEnum):
+    SETUP = "setup"
+    REPAIR = "repair"
+
+
+class AttemptState(StrEnum):
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    STOPPED_AT_CAP = "stopped_at_cap"
+
+
+class AiCallStatus(StrEnum):
+    RESERVED = "reserved"
+    SETTLED = "settled"
+    FAILED = "failed"
+    UNCERTAIN = "uncertain"
+
+
 # --- Recipe format (SDD 5.2). Rule numbers R1 to R13 refer to SDD 5.3. ---
 
 FieldName = Literal[

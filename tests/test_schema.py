@@ -62,7 +62,13 @@ def test_core_tables_exist(db: str) -> None:
 
 
 def test_ai_tables_are_not_in_this_migration(db: str) -> None:
+    first = (PROJECT_ROOT / "db" / "migrations" / "0001_core.sql").read_text(encoding="utf-8")
     with connection() as conn:
+        # The fixture applies every migration, so empty the throwaway database and apply 0001 alone.
+        conn.execute("DROP SCHEMA public CASCADE")
+        conn.execute("CREATE SCHEMA public")
+        conn.execute(first)
+        assert conn.execute("SELECT to_regclass('sites') AS found").fetchone()["found"] is not None
         for table in ["ai_attempts", "ai_calls"]:
             row = conn.execute("SELECT to_regclass(%s) AS found", (table,)).fetchone()
             assert row["found"] is None, table
