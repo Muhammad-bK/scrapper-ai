@@ -1,4 +1,4 @@
-"""The scheduler: queues a collection for every site that is due, with no one starting it (SDD 11.3).
+"""The scheduler: queues a collection for every due site, and retention once a day (SDD 11.3, 13.4).
 
 It only adds tasks to the queue. It never fetches, and it must never import ``src.llm``, directly or
 through another module (AGENTS.md 6, REL-1). The worker runs it in its own thread (`src/worker.py`).
@@ -13,12 +13,14 @@ from src.config import get_settings
 from src.db import connection
 from src.logsafe import get_logger, scrub
 from src.models import SiteState, TaskKind, WatchStatus
+from src.retention import retention_due
 from src.tasks import enqueue
 
 MIN_INTERVAL_SECONDS = 3_600  # one hour (COL-6)
 MAX_INTERVAL_SECONDS = 604_800  # seven days (COL-6)
 NEEDS_ATTENTION_DELAY = timedelta(hours=24)  # a site that needs attention is retried daily (D6.9)
 HEARTBEAT_KEY = "worker_heartbeat"
+RETENTION_LOCK = 724400
 
 log = get_logger("scheduler")
 
@@ -106,8 +108,27 @@ def write_heartbeat(now: datetime) -> None:
         )
 
 
+def queue_retention(now: datetime) -> None:
+    """Queue the daily retention task, unless one is open or was already created on `now`'s UTC day.
+
+    The unique index on open tasks does not cover a task without a site (NULLs are distinct), so the
+    check is made here, under an advisory lock that keeps two schedulers from both passing it.
+    """
+    with connection() as conn:
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (RETENTION_LOCK,))
+        is_open = conn.execute(
+            "SELECT 1 FROM tasks WHERE kind = %s AND state IN ('queued', 'running') LIMIT 1",
+            (TaskKind.RETENTION,),
+        ).fetchone()
+        if is_open is None and retention_due(now):
+            enqueue(TaskKind.RETENTION, None)  # commits on its own connection while the lock is held
+
+
 def tick(now: datetime | None = None) -> int:
-    """Write the heartbeat, then queue a collection for each due site. Return how many were queued."""
+    """Write the heartbeat, queue a collection for each due site, then the daily retention task.
+
+    Return how many collections were queued.
+    """
     if now is None:
         now = datetime.now(UTC)
     write_heartbeat(now)
@@ -116,6 +137,7 @@ def tick(now: datetime | None = None) -> int:
         # None means another claimer queued one in the meantime; the unique index keeps it to one.
         if enqueue(TaskKind.COLLECT, site_id) is not None:
             queued += 1
+    queue_retention(now)
     return queued
 
 

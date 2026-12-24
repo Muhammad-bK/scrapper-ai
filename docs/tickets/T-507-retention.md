@@ -72,8 +72,8 @@ With the `db` fixture. Insert vacancies and set `closed_at` by hand. Pass `now`.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_retention.py tests/test_scheduler.py tests/test_worker.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_retention.py tests/test_scheduler.py tests/test_worker.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 

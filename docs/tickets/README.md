@@ -177,7 +177,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | [T-504](T-504-change-flags.md) | Change flags | T-206, T-208 | Medium | — | done |
 | [T-505](T-505-closing-and-return.md) | Closing and return | T-504, T-207 | Medium | — | done |
 | [T-506](T-506-weekly-reread.md) | Weekly re-read | T-504 | Small | — | done |
-| [T-507](T-507-retention.md) | Retention | T-505, T-502 | Medium | — | todo |
+| [T-507](T-507-retention.md) | Retention | T-505, T-502 | Medium | — | done |
 | [T-508](T-508-kill-switch-api.md) | Kill switches | T-302, T-502 | Small | — | todo |
 | [T-509](T-509-watch-api.md) | API: change, pause and remove a watch | T-413, T-502 | Medium | — | todo |
 | [T-510](T-510-owner-removal.md) | Removing an owner | T-509, T-401 | Small | — | todo |

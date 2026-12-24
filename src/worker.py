@@ -16,6 +16,7 @@ from src.db import connection
 from src.logsafe import get_logger, scrub
 from src.migrate import migrate
 from src.models import TaskKind
+from src.retention import apply_retention
 from src.sample import sample_recipe
 from src.scheduler import run_scheduler
 from src.setup_flow import run_assessment, run_setup
@@ -42,7 +43,7 @@ def _collect(task: dict) -> dict:
     return {"run_id": collect_site(task["site_id"])}
 
 
-# Task kind -> the function that runs it. Later tickets add repair and retention. Every task with a
+# Task kind -> the function that runs it. A later ticket adds repair. Every task with a
 # site, assess and setup too, runs while the worker holds that site's lock (work_once).
 HANDLERS: dict[str, Callable[[dict], dict]] = {
     TaskKind.SAMPLE: _sample,
@@ -50,6 +51,7 @@ HANDLERS: dict[str, Callable[[dict], dict]] = {
 }
 HANDLERS[TaskKind.ASSESS] = lambda task: run_assessment(task["site_id"])
 HANDLERS[TaskKind.SETUP] = lambda task: run_setup(task["payload"]["attempt_id"])
+HANDLERS[TaskKind.RETENTION] = lambda task: apply_retention()
 
 
 def run_task(task: dict) -> dict:
