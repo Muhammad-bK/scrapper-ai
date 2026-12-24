@@ -57,9 +57,9 @@ With `data = {"total": 3, "jobs": [{"id": "a", "tags": ["x", "y"]}, {"id": "b"}]
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_jsonpath.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] The module is under 80 lines and imports only the standard library
+- [x] `uv run pytest tests/test_jsonpath.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] The module is under 80 lines and imports only the standard library
 
 ## Not in this ticket
 
