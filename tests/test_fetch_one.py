@@ -10,7 +10,7 @@ import pytest
 
 from src.budget_run import RunBudget
 from src.config import Settings
-from src.fetch import FetchError, FetchResult, LiveFetcher
+from src.fetch import RETRY_WAITS, FetchError, FetchResult, LiveFetcher
 from src.models import Limits, Reason
 from tests.test_fetch_pacing import FakeCounter, get_only_transport, never_stopped, no_sleep
 
@@ -317,7 +317,7 @@ def test_slow_body_stops_after_sixty_seconds() -> None:
     budget = RunBudget(Limits(), clock=lambda: 0.0)
     error = fetch_error(make_fetcher(handler, budget=budget, clock=lambda: now[0]))
     assert error.reason == Reason.TIMED_OUT
-    assert budget.requests == 1
+    assert budget.requests == 1 + len(RETRY_WAITS)  # a time-out is tried again (T-501)
 
 
 def test_connect_timeout_is_timed_out() -> None:
@@ -384,7 +384,9 @@ def test_status_mapping(status: int, reason: Reason) -> None:
     error = fetch_error(make_fetcher(respond(status=status), budget=budget))
     assert error.reason == reason
     assert error.status == status
-    assert budget.requests == 1
+    # A 429 and a 5xx are tried again (T-501); every other status is final.
+    retried = reason in (Reason.RATE_LIMITED, Reason.SITE_ERROR)
+    assert budget.requests == (1 + len(RETRY_WAITS) if retried else 1)
 
 
 def test_401_is_blocked_with_its_status() -> None:

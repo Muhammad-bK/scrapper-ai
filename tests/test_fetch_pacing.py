@@ -15,7 +15,7 @@ import pytest
 from src.budget_run import RunBudget
 from src.config import Settings
 from src.db import connection
-from src.fetch import FetchError, LiveFetcher
+from src.fetch import RETRY_WAITS, FetchError, LiveFetcher
 from src.fetch_state import DatabaseFetchCounter, database_stop_check
 from src.models import Limits, Reason
 from src.sites import create_site
@@ -379,7 +379,7 @@ def test_a_request_that_times_out_still_counts() -> None:
 
     counter = FakeCounter()
     assert fetch_error(make_fetcher(handler, clock, counter=counter)).reason == Reason.TIMED_OUT
-    assert counter.added == 1
+    assert counter.added == 1 + len(RETRY_WAITS)  # every try counts; a time-out is tried again (T-501)
 
 
 def test_an_error_status_still_counts() -> None:

@@ -5,12 +5,15 @@ address only. It sends ``GET`` with three headers (``Host``, ``User-Agent``, ``A
 no proxy, reads a capped amount in a capped time, and reports every problem as a ``FetchError`` with a
 fixed reason. Before every request, and again for every redirect hop, the URL, the host, robots.txt and
 the address are all checked again (T-107). Before every request, robots.txt and each hop included, the
-stop switches, the daily cap and the spacing to the site are checked (T-108).
+stop switches, the daily cap and the spacing to the site are checked (T-108). A time-out, a 5xx answer or
+a 429 is tried again up to three times, politely; robots.txt is never tried again (T-501, SDD 6.6).
 """
 
 import codecs
+import email.utils
 import time
 from collections.abc import Callable
+from datetime import UTC
 from typing import Literal, Protocol
 from urllib.parse import urljoin
 
@@ -43,6 +46,13 @@ ALLOWED_CONTENT_TYPES = frozenset(
 )
 REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 
+# SDD 6.6. The waits before the first, second and third retry; there are never more than three.
+RETRY_WAITS = (2.0, 8.0, 30.0)
+# A Retry-After up to this many seconds replaces the normal wait. A longer one ends the request.
+MAX_RETRY_AFTER_SECONDS = 120.0
+# Only answers with these statuses may carry a Retry-After that is obeyed.
+_RETRY_AFTER_STATUSES = frozenset({429, 503})
+
 # SDD 6.4. A status that is not 200 and not listed here gives ``unsupported``.
 _STATUS_REASONS = {
     401: Reason.BLOCKED,
@@ -65,10 +75,13 @@ class FetchResult(BaseModel):
 class FetchError(Exception):
     """A fetch that did not succeed, with one of the fixed reasons (SDD 4.2)."""
 
-    def __init__(self, reason: Reason, detail: str, status: int | None = None):
+    def __init__(
+        self, reason: Reason, detail: str, status: int | None = None, retry_after: float | None = None
+    ):
         self.reason = reason
         self.detail = scrub(detail, 300)
         self.status = status
+        self.retry_after = retry_after  # seconds the site asked us to wait (429 or 503), when it said
         super().__init__(f"{reason.value}: {self.detail}")
 
 
@@ -86,6 +99,24 @@ def _status_reason(status: int) -> Reason:
     if 500 <= status <= 599:
         return Reason.SITE_ERROR
     return _STATUS_REASONS.get(status, Reason.UNSUPPORTED)
+
+
+def _retry_after_seconds(value: str, now: float) -> float | None:
+    """A Retry-After value in seconds: a whole number of seconds, or an HTTP date measured from ``now``.
+
+    ``now`` is wall-clock time (seconds since 1970). A date in the past means no wait. None when the value
+    is neither.
+    """
+    value = value.strip()
+    if value.isascii() and value.isdigit():
+        return float(int(value))
+    try:
+        when = email.utils.parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        return None
+    if when.tzinfo is None:  # "-0000" in the date: HTTP dates are always GMT
+        when = when.replace(tzinfo=UTC)
+    return max(0.0, when.timestamp() - now)
 
 
 def _contact_ok(contact: str) -> bool:
@@ -140,6 +171,7 @@ class LiveFetcher:
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
+        wall_clock: Callable[[], float] = time.time,
         robots_cache: RobotsCache | None = None,
         stop_check: Callable[[], bool] | None = None,
         counter: RequestCounter | None = None,
@@ -152,6 +184,7 @@ class LiveFetcher:
         self._transport = transport
         self._sleep = sleep
         self._clock = clock
+        self._wall_clock = wall_clock  # only to read a Retry-After that is an HTTP date
         self._robots_cache: RobotsCache = robots_cache if robots_cache is not None else DatabaseRobotsCache()
         self._robots_rows: dict[str, dict] = {}  # host -> row, so robots.txt is looked up once per run
         self._stop_check = stop_check if stop_check is not None else database_stop_check(site_id)
@@ -161,6 +194,12 @@ class LiveFetcher:
         """Step 1: the service-wide stop and the site's stop are both off (SDD 13.5)."""
         if self._stop_check():
             raise FetchError(Reason.KILL_SWITCH, "collection is stopped")
+
+    def _check_budget(self) -> None:
+        """Step 2: the run budget is not exhausted."""
+        limit = self.budget.exhausted()
+        if limit is not None:
+            raise FetchError(Reason.LIMIT_REACHED, limit)
 
     def _wait_turn(self, slot: PaceSlot) -> None:
         """Steps 1, 6 and 7, before every request. The caller holds ``slot.lock``."""
@@ -310,20 +349,65 @@ class LiveFetcher:
 
         return status, response_headers, _decode(b"".join(chunks), charset), bytes_read
 
+    def _status_error(self, status: int, headers: dict) -> FetchError:
+        """The error for a status that is neither 200 nor a redirect (SDD 6.4), with its Retry-After.
+
+        Raises at once, never to be tried again, when a 429 or 503 asks for a wait that is too long or
+        that cannot be read.
+        """
+        retry_after = None
+        if status in _RETRY_AFTER_STATUSES and "retry-after" in headers:
+            retry_after = _retry_after_seconds(headers["retry-after"], self._wall_clock())
+            if retry_after is None or retry_after > MAX_RETRY_AFTER_SECONDS:
+                raise FetchError(Reason.RATE_LIMITED, "the site asked for a long wait", status)
+        return FetchError(_status_reason(status), f"status {status}", status, retry_after)
+
+    def _request_with_retries(self, url: str, accept: Literal["html", "json"]) -> tuple[int, dict, str, int]:
+        """Steps 6 to 12 for one URL, tried again after a passing problem (SDD 6.6).
+
+        Returns a 200 or a redirect answer. Every other answer is raised as a ``FetchError``. Only a
+        time-out, a 5xx and a 429 are tried again, at most three times. Every try goes through
+        ``_request_once``, so it counts against the daily cap and the run budget, and keeps the spacing.
+        """
+        retries = 0
+        while True:
+            try:
+                status, headers, text, bytes_read = self._request_once(url, accept)
+            except FetchError as exc:
+                # A refused URL or address, a daily cap, a compressed or oversized body: never again.
+                if exc.reason != Reason.TIMED_OUT:
+                    raise
+                error = exc
+            else:
+                if status == 200 or status in REDIRECT_STATUSES:
+                    return status, headers, text, bytes_read
+                error = self._status_error(status, headers)
+                if error.reason not in (Reason.SITE_ERROR, Reason.RATE_LIMITED):
+                    raise error
+            if retries >= len(RETRY_WAITS):
+                raise error
+            wait = error.retry_after if error.retry_after is not None else RETRY_WAITS[retries]
+            retries += 1
+            # The stop switches and the run budget are asked before the wait, so no wait is spent on a
+            # try that cannot happen, and again after it, as they may have changed meanwhile.
+            self._check_stop()
+            self._check_budget()
+            self._sleep(wait)
+            self._check_stop()
+            self._check_budget()
+
     def get(self, url: str, accept: Literal["html", "json"] = "html") -> FetchResult:
         max_redirects = self._settings.scraper_max_redirects
         redirect_status: int | None = None  # the status of the redirect that led to ``url``
         hops = 0
         while True:
             self._check_stop()
-            limit = self.budget.exhausted()
-            if limit is not None:
-                raise FetchError(Reason.LIMIT_REACHED, limit)
+            self._check_budget()
 
             # Every hop starts again from the scheme: host allowed, robots.txt, then the address.
             target = self._check_target(url, redirect_status)
             self._check_robots(target, url)
-            status, headers, text, bytes_read = self._request_once(url, accept)
+            status, headers, text, bytes_read = self._request_with_retries(url, accept)
 
             if status not in REDIRECT_STATUSES:
                 break
@@ -339,9 +423,7 @@ class LiveFetcher:
             redirect_status = status
             hops += 1
 
-        if status != 200:
-            raise FetchError(_status_reason(status), f"status {status}", status)
-
+        # ``_request_with_retries`` raised for every status but 200 and a redirect.
         content_type = headers.get("content-type", "").split(";", 1)[0].strip().lower()
         if not content_type_allowed(content_type):
             raise FetchError(Reason.UNSUPPORTED, "content type", status)
