@@ -68,8 +68,8 @@ Values are copied, never interpreted. `"TELECOMMUTE"` stays `"TELECOMMUTE"`.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_structured.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_structured.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 
