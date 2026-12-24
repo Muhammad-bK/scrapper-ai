@@ -1,0 +1,19 @@
+schema_version: 1
+start_urls:
+  - https://careers.example.test/checks/jobs
+listing:
+  format: html
+  item: {css: "tr.job-row"}
+  fields:
+    - {name: title, css: "a.job-link"}
+    - {name: url, css: "a.job-link", attr: href}
+    - {name: location, css: "td.location"}
+  pagination: {kind: param, param: page, start: 1, step: 1}
+  count: {css: "span.total", regex: "(\\d+)"}
+  anchors:
+    - {css: "table#results"}
+detail:
+  format: html
+  fields:
+    - {name: description, css: "div.job-description"}
+notes: "Invented site for the recipe checks. Tests change one rule at a time to break one check."

@@ -94,9 +94,9 @@ With fixtures. `site = {"allowed_hosts": ["careers.example.test"]}`.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_validate.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] `src/validate.py` does not import `src.llm` or `src.db`
+- [x] `uv run pytest tests/test_validate.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] `src/validate.py` does not import `src.llm` or `src.db`
 
 ## Not in this ticket
 

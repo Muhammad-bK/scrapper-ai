@@ -1,0 +1,11 @@
+[
+  {"url": "https://careers.example.test/checks/jobs", "content_type": "text/html", "file": "list_1.html"},
+  {"url": "https://careers.example.test/checks/jobs?page=1", "content_type": "text/html", "file": "list_1.html"},
+  {"url": "https://careers.example.test/checks/jobs?page=2", "content_type": "text/html", "file": "list_2.html"},
+  {"url": "https://careers.example.test/checks/jobs?page=3", "content_type": "text/html", "file": "list_3.html"},
+  {"url": "https://careers.example.test/checks/job/201", "content_type": "text/html", "file": "job_201.html"},
+  {"url": "https://careers.example.test/checks/job/202", "content_type": "text/html", "file": "job_202.html"},
+  {"url": "https://careers.example.test/checks/job/203", "content_type": "text/html", "file": "job_203.html"},
+  {"url": "https://careers.example.test/checks/job/204", "content_type": "text/html", "file": "job_204.html"},
+  {"url": "https://careers.example.test/checks/job/205", "content_type": "text/html", "file": "job_205.html"}
+]
