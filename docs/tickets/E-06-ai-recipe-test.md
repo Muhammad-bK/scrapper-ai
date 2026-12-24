@@ -39,7 +39,7 @@ An agent must not run the paid part, must not create or change a key, and must n
 
 ## Build
 
-`uv run python -m experiments.ai_recipe_test --sites experiments/input/ai_sites.txt --round 1`
+`uv run python -m experiments.ai_recipe_test --sites experiments/input/ai_sites.txt --round 1 --confirm-paid-calls` (the script refuses to start without the last flag, so no paid call is made by accident)
 
 For each site, in order:
 
@@ -77,7 +77,7 @@ No network and no real AI. Use `FakeAi` and fixtures.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_ai_recipe_test.py` passes
+- [x] `uv run pytest tests/test_ai_recipe_test.py` passes
 - [ ] The owner ran at least one round
 - [ ] The report is committed with numbers only, and states plainly whether the mark was met
 - [ ] Total spending stayed at or under 25 USD
