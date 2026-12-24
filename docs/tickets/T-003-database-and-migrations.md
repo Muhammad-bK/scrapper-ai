@@ -63,10 +63,10 @@ The fixture never opens `DATABASE_URL` from the developer's `.env`.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_migrate.py` passes against a local PostgreSQL
-- [ ] `uv run python -m src.migrate --status` runs
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] After the tests, no database named `job_scraper_test_*` is left on the server
+- [x] `uv run pytest tests/test_migrate.py` passes against a local PostgreSQL
+- [x] `uv run python -m src.migrate --status` runs
+- [x] `uv run ruff check src tests` reports no problems
+- [x] After the tests, no database named `job_scraper_test_*` is left on the server
 
 ## Not in this ticket
 

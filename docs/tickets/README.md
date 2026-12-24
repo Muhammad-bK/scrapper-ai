@@ -75,7 +75,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | --- | --- | --- | --- | --- | --- |
 | [T-001](T-001-project-scaffold.md) | Project scaffold | Nothing | Small | Network (package install only) | done |
 | [T-002](T-002-settings.md) | Settings | T-001 | Small | — | done |
-| [T-003](T-003-database-and-migrations.md) | Database access, migration runner and test database | T-002 | Medium | — | todo |
+| [T-003](T-003-database-and-migrations.md) | Database access, migration runner and test database | T-002 | Medium | — | done |
 | [T-004](T-004-migration-core-tables.md) | Migration 0001: core tables | T-003 | Small | — | todo |
 | [T-005](T-005-scrubbed-logging.md) | Scrubbed logging | T-001 | Small | — | done |
 | [T-006](T-006-word-lists.md) | Fixed word lists | T-004 | Small | — | todo |
