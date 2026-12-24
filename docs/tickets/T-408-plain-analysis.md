@@ -90,9 +90,9 @@ At most two candidates are tried. This module never calls the AI.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_plain_setup.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] `src/plain_setup.py` does not import `src.llm`
+- [x] `uv run pytest tests/test_plain_setup.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] `src/plain_setup.py` does not import `src.llm`
 
 ## Not in this ticket
 
