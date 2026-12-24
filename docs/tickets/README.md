@@ -131,7 +131,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | [T-305](T-305-contract-file.md) | Contract file and its test | T-301, T-302, T-303, T-304 | Small | — | done |
 | [T-306](T-306-reference-site-recipe.md) | Hand-written recipe for the reference site | T-304 | Medium | Network and owner | todo |
 | [T-307](T-307-verify-s1.md) | Stage S1 check script | T-303, T-304, T-305, T-116 | Medium | — | done |
-| [T-308](T-308-s1-runbook.md) | Stage S1 runbook and close-out | T-306, T-307 | Small | — | todo |
+| [T-308](T-308-s1-runbook.md) | Stage S1 runbook and close-out | T-306, T-307 | Small | — | in progress (runbook merged; the close-out waits for T-306, the owner's reference site) |
 
 ### Milestone E · Experiment
 
