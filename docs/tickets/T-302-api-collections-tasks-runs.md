@@ -90,8 +90,8 @@ Same set-up as T-301. Make the recipe active with `save_recipe` and `decide_reci
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_api_runs.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_api_runs.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 

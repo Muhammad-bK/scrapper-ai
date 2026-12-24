@@ -18,16 +18,20 @@ from src.api_models import (
     DecisionRequest,
     LoadRecipeRequest,
     OwnerId,
+    OwnerRequest,
     RecipeOut,
+    RunOut,
+    TaskOut,
 )
 from src.auth import require_service_token
 from src.config import get_settings
 from src.migrate import migrate
 from src.models import RecipeOrigin, RecipeState, TaskKind
 from src.recipe_io import parse_recipe, recipe_errors
-from src.recipes import decide_recipe, get_recipe, save_recipe
+from src.recipes import decide_recipe, get_active_recipe, get_recipe, save_recipe
+from src.runs import get_run
 from src.sites import get_site, owner_watches_site
-from src.tasks import enqueue, open_task
+from src.tasks import enqueue, get_task, open_task
 from src.worker import start_in_background, stop_background
 
 VERSION = "0.1.0"
@@ -196,6 +200,38 @@ def decide(site_id: int, version: int, body: DecisionRequest) -> DecisionOut:
         site_state=site["state"],
         task_id=task_id,
     )
+
+
+@v1.post("/sites/{site_id}/collections", status_code=202)
+def start_collection(site_id: int, body: OwnerRequest) -> dict[str, int]:
+    """Queue a collection of the site now (COL-1, COL-5)."""
+    require_watch(site_id, body.owner_id)
+    if get_active_recipe(site_id) is None:
+        raise ApiError(409, "conflict", "This site has no approved recipe.")
+    task_id = enqueue(TaskKind.COLLECT, site_id)
+    if task_id is None:
+        raise ApiError(409, "conflict", "A collection is already queued for this site.")
+    return {"task_id": task_id}
+
+
+@v1.get("/tasks/{task_id}")
+def read_task(task_id: int, owner_id: Annotated[OwnerId, Query()]) -> TaskOut:
+    """A task's state and result. A task with no site belongs to no owner."""
+    row = get_task(task_id)
+    if row is None or row["site_id"] is None:
+        raise ApiError(404, "not_found", "Not found.")
+    require_watch(row["site_id"], owner_id)
+    return TaskOut(task_id=row["id"], **{key: row[key] for key in TaskOut.model_fields if key in row})
+
+
+@v1.get("/runs/{run_id}")
+def read_run(run_id: int, owner_id: Annotated[OwnerId, Query()]) -> RunOut:
+    """The record of one run (OPS-2)."""
+    row = get_run(run_id)
+    if row is None:
+        raise ApiError(404, "not_found", "Not found.")
+    require_watch(row["site_id"], owner_id)
+    return RunOut(run_id=row["id"], **{key: row[key] for key in RunOut.model_fields if key in row})
 
 
 # Keep this last: every route on v1 is declared above it.
