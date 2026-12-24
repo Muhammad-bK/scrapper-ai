@@ -83,9 +83,9 @@ With the `db` fixture, a site, and a helper that builds `SeenJob` objects:
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_vacancies_apply.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] The whole function is one transaction, and the advisory lock is its first statement
+- [x] `uv run pytest tests/test_vacancies_apply.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] The whole function is one transaction, and the advisory lock is its first statement
 
 ## Not in this ticket
 
