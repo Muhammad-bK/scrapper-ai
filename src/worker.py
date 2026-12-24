@@ -15,12 +15,13 @@ from src.config import get_settings
 from src.db import connection
 from src.logsafe import get_logger, scrub
 from src.migrate import migrate
-from src.models import TaskKind
+from src.models import SiteState, TaskKind
 from src.repair import run_repair
 from src.retention import apply_retention
 from src.sample import sample_recipe
 from src.scheduler import run_scheduler
 from src.setup_flow import run_assessment, run_setup
+from src.sites import get_site
 from src.tasks import claim, complete, fail, release, requeue_expired
 
 # The first number of the two-number advisory lock key, so a site lock never meets another lock.
@@ -40,7 +41,15 @@ def _sample(task: dict) -> dict:
     return {"version": version, "jobs": len(sample["jobs"])}
 
 
+# The site states a queued collection may still run in: the same rule as `scheduler.due_sites`.
+_COLLECTED_STATES = (SiteState.ACTIVE, SiteState.NEEDS_ATTENTION)
+
+
 def _collect(task: dict) -> dict:
+    site = get_site(task["site_id"])
+    if site is not None and site["state"] not in _COLLECTED_STATES:
+        # Queued before the site was paused or retired: its collection has stopped (SDD 13.4).
+        return {"skipped": f"the site is {site['state']}"}
     return {"run_id": collect_site(task["site_id"])}
 
 

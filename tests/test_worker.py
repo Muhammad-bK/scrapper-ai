@@ -63,6 +63,42 @@ def test_a_task_runs_and_its_result_is_stored(db: str, monkeypatch: pytest.Monke
     assert task["finished_at"] is not None
 
 
+@pytest.mark.parametrize("state", ["paused", "retired", "registered"])
+def test_a_collect_task_for_a_site_that_is_not_collected_does_nothing(
+    db: str, monkeypatch: pytest.MonkeyPatch, state: str
+) -> None:
+    ran: list[int] = []
+    monkeypatch.setattr(worker, "collect_site", lambda site_id: ran.append(site_id) or 1)
+    site_id = _add_site()
+    with connection() as conn:
+        conn.execute("UPDATE sites SET state = %s WHERE id = %s", (state, site_id))
+    task_id = enqueue(TaskKind.COLLECT, site_id)
+
+    assert worker.work_once() is True
+
+    assert ran == []
+    task = get_task(task_id)
+    assert task["state"] == "done"
+    assert task["result"] == {"skipped": f"the site is {state}"}
+
+
+@pytest.mark.parametrize("state", ["active", "needs_attention"])
+def test_a_collect_task_for_a_collected_site_runs(
+    db: str, monkeypatch: pytest.MonkeyPatch, state: str
+) -> None:
+    ran: list[int] = []
+    monkeypatch.setattr(worker, "collect_site", lambda site_id: ran.append(site_id) or 5)
+    site_id = _add_site()
+    with connection() as conn:
+        conn.execute("UPDATE sites SET state = %s WHERE id = %s", (state, site_id))
+    task_id = enqueue(TaskKind.COLLECT, site_id)
+
+    assert worker.work_once() is True
+
+    assert ran == [site_id]
+    assert get_task(task_id)["result"] == {"run_id": 5}
+
+
 def test_a_failing_task_is_stored_scrubbed_and_the_worker_goes_on(
     db: str, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
