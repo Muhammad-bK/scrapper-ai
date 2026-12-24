@@ -78,9 +78,9 @@ Others:
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_extract.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] `re` from the standard library is not used on recipe patterns anywhere in this file
+- [x] `uv run pytest tests/test_extract.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] `re` from the standard library is not used on recipe patterns anywhere in this file
 
 ## Not in this ticket
 
