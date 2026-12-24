@@ -72,9 +72,9 @@ If two jobs still end up with the same key, the second one gets `#2` added to it
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_identity.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] The module imports only the standard library and `src.models`
+- [x] `uv run pytest tests/test_identity.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] The module imports only the standard library and `src.models`
 
 ## Not in this ticket
 
