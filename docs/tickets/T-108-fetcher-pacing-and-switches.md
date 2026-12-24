@@ -65,9 +65,9 @@ With the `db` fixture:
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_fetch_one.py tests/test_fetch_redirects_robots.py tests/test_fetch_pacing.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] `src/fetch.py` is under 350 lines. If not, move the database-backed defaults to `src/fetch_state.py`
+- [x] `uv run pytest tests/test_fetch_one.py tests/test_fetch_redirects_robots.py tests/test_fetch_pacing.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] `src/fetch.py` is under 350 lines. If not, move the database-backed defaults to `src/fetch_state.py`
 
 ## Not in this ticket
 

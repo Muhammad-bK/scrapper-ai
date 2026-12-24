@@ -12,6 +12,7 @@ from src.budget_run import RunBudget
 from src.config import Settings
 from src.fetch import FetchError, FetchResult, LiveFetcher
 from src.models import Limits, Reason
+from tests.test_fetch_pacing import FakeCounter, get_only_transport, never_stopped, no_sleep
 
 HOST = "careers.example.org"
 PUBLIC_IP = "93.184.216.34"
@@ -90,9 +91,12 @@ def make_fetcher(
         budget=budget if budget is not None else RunBudget(Limits()),
         settings=config if config is not None else settings(),
         resolver=resolver if resolver is not None else fake_resolver(),
-        transport=httpx.MockTransport(handler),
+        transport=get_only_transport(handler),
+        sleep=no_sleep,
         clock=clock if clock is not None else (lambda: 0.0),
         robots_cache=NoRobotsRules(),
+        stop_check=never_stopped,
+        counter=FakeCounter(),
     )
 
 
@@ -327,8 +331,11 @@ def test_connect_timeout_is_timed_out() -> None:
         budget,
         settings=settings(),
         resolver=fake_resolver(),
-        transport=httpx.MockTransport(handler),
+        transport=get_only_transport(handler),
+        sleep=no_sleep,
         robots_cache=NoRobotsRules(),
+        stop_check=never_stopped,
+        counter=FakeCounter(),
     )
     assert fetch_error(fetcher).reason == Reason.TIMED_OUT
     assert budget.requests == 0
@@ -344,8 +351,11 @@ def test_connection_error_is_timed_out() -> None:
         RunBudget(Limits()),
         settings=settings(),
         resolver=fake_resolver(),
-        transport=httpx.MockTransport(handler),
+        transport=get_only_transport(handler),
+        sleep=no_sleep,
         robots_cache=NoRobotsRules(),
+        stop_check=never_stopped,
+        counter=FakeCounter(),
     )
     assert fetch_error(fetcher).reason == Reason.TIMED_OUT
 

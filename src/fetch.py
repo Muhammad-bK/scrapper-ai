@@ -4,7 +4,8 @@
 address only. It sends ``GET`` with three headers (``Host``, ``User-Agent``, ``Accept``), no cookies and
 no proxy, reads a capped amount in a capped time, and reports every problem as a ``FetchError`` with a
 fixed reason. Before every request, and again for every redirect hop, the URL, the host, robots.txt and
-the address are all checked again (T-107). Pacing, the daily cap and the stop switches come in T-108.
+the address are all checked again (T-107). Before every request, robots.txt and each hop included, the
+stop switches, the daily cap and the spacing to the site are checked (T-108).
 """
 
 import codecs
@@ -18,10 +19,17 @@ from pydantic import BaseModel
 
 from src.budget_run import RunBudget
 from src.config import Settings, get_settings
+from src.fetch_state import (
+    DatabaseFetchCounter,
+    DatabaseRobotsCache,
+    PaceSlot,
+    database_stop_check,
+    pace_slot,
+)
 from src.logsafe import scrub
 from src.models import Reason
 from src.netguard import Resolver, Target, host_allowed, parse_target, pinned_url, resolve_public
-from src.robots import allowed, load_cached, robots_url, save_cached
+from src.robots import allowed, robots_url
 
 USER_AGENT_NAME = "JobScraper/0.1"
 MAX_READ_SECONDS = 60.0
@@ -106,14 +114,10 @@ class RobotsCache(Protocol):
     def save(self, host: str, status: int, body: str) -> None: ...
 
 
-class DatabaseRobotsCache:
-    """The default robots.txt cache: the ``robots_cache`` table, rows kept for 24 hours (SDD 6.5)."""
+class RequestCounter(Protocol):
+    def count_today(self) -> int: ...
 
-    def load(self, host: str) -> dict | None:
-        return load_cached(host)
-
-    def save(self, host: str, status: int, body: str) -> None:
-        save_cached(host, status, body)
+    def add_one(self) -> None: ...
 
 
 # A robots.txt fetch that failed in one of these ways counts as status 0: nothing is allowed for this
@@ -137,6 +141,8 @@ class LiveFetcher:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
         robots_cache: RobotsCache | None = None,
+        stop_check: Callable[[], bool] | None = None,
+        counter: RequestCounter | None = None,
     ):
         self.site_id = site_id
         self.allowed_hosts = list(allowed_hosts)
@@ -148,6 +154,24 @@ class LiveFetcher:
         self._clock = clock
         self._robots_cache: RobotsCache = robots_cache if robots_cache is not None else DatabaseRobotsCache()
         self._robots_rows: dict[str, dict] = {}  # host -> row, so robots.txt is looked up once per run
+        self._stop_check = stop_check if stop_check is not None else database_stop_check(site_id)
+        self._counter: RequestCounter = counter if counter is not None else DatabaseFetchCounter(site_id)
+
+    def _check_stop(self) -> None:
+        """Step 1: the service-wide stop and the site's stop are both off (SDD 13.5)."""
+        if self._stop_check():
+            raise FetchError(Reason.KILL_SWITCH, "collection is stopped")
+
+    def _wait_turn(self, slot: PaceSlot) -> None:
+        """Steps 1, 6 and 7, before every request. The caller holds ``slot.lock``."""
+        self._check_stop()
+        if self._counter.count_today() >= self._settings.scraper_daily_request_cap:
+            raise FetchError(Reason.RATE_LIMITED, "daily request cap reached")
+        if slot.last_start is not None:
+            # Measured from when the last request to this site started, by any fetcher in this process.
+            wait = self._settings.scraper_min_interval_seconds - (self._clock() - slot.last_start)
+            if wait > 0:
+                self._sleep(wait)
 
     def _check_target(self, url: str, redirect_status: int | None) -> Target:
         """Steps 3 and 4 for one URL. ``redirect_status`` is set when the URL came from a redirect."""
@@ -195,7 +219,7 @@ class LiveFetcher:
             raise FetchError(Reason.ROBOTS_DISALLOWED, "robots.txt does not allow this path")
 
     def _request_once(self, url: str, accept: Literal["html", "json"]) -> tuple[int, dict, str, int]:
-        """One GET to a checked address (steps 3, 4 and 8 to 10). Returns status, headers, text, bytes read.
+        """One GET to a checked address (steps 3, 4 and 6 to 10). Returns status, headers, text, bytes read.
 
         Raises nothing for any status: only for a refused URL, a time-out, a connection error, a
         compressed body or a body that is too large. Header names in the returned dict are lower case.
@@ -215,14 +239,6 @@ class LiveFetcher:
             raise FetchError(Reason.VALIDATION_FAILED, "SCRAPER_CONTACT is not set")
         if not _contact_ok(contact):
             raise FetchError(Reason.VALIDATION_FAILED, "SCRAPER_CONTACT is not valid")
-
-        try:
-            if self._resolver is None:
-                ip = resolve_public(target.host, target.port)
-            else:
-                ip = resolve_public(target.host, target.port, self._resolver)
-        except ValueError as exc:
-            raise FetchError(Reason.VALIDATION_FAILED, str(exc)) from exc
 
         headers = {
             "Host": target.host,
@@ -248,7 +264,21 @@ class LiveFetcher:
                 # httpx adds its own default headers. Remove them, so only the three above are sent.
                 for name in list(client.headers.keys()):
                     del client.headers[name]
-                started = self._clock()
+                # The lock is held until the request starts, so two threads never go out closer together
+                # than the spacing. The request is counted before it is sent, so none is ever sent
+                # uncounted, and a request that then fails (a time-out too) still counts.
+                slot = pace_slot(self.site_id, self._clock)
+                with slot.lock:
+                    self._wait_turn(slot)
+                    try:
+                        if self._resolver is None:
+                            ip = resolve_public(target.host, target.port)
+                        else:
+                            ip = resolve_public(target.host, target.port, self._resolver)
+                    except ValueError as exc:
+                        raise FetchError(Reason.VALIDATION_FAILED, str(exc)) from exc
+                    self._counter.add_one()
+                    started = slot.last_start = self._clock()
                 with client.stream(
                     "GET", pinned_url(target, ip), headers=headers, extensions=extensions
                 ) as response:
@@ -285,6 +315,7 @@ class LiveFetcher:
         redirect_status: int | None = None  # the status of the redirect that led to ``url``
         hops = 0
         while True:
+            self._check_stop()
             limit = self.budget.exhausted()
             if limit is not None:
                 raise FetchError(Reason.LIMIT_REACHED, limit)

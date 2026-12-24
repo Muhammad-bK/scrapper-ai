@@ -11,6 +11,7 @@ from src.config import Settings
 from src.fetch import FetchError, LiveFetcher
 from src.models import Limits, Reason
 from src.robots import load_cached
+from tests.test_fetch_pacing import FakeCounter, get_only_transport, never_stopped, no_sleep
 
 HOST = "careers.example.org"
 OTHER_ALLOWED = "jobs.example.org"
@@ -124,8 +125,11 @@ def make_fetcher(
         budget=budget if budget is not None else RunBudget(Limits(), clock=lambda: 0.0),
         settings=Settings(scraper_contact=CONTACT, scraper_max_response_bytes=10_000),
         resolver=fake_resolver(addresses),
-        transport=httpx.MockTransport(sites),
+        transport=get_only_transport(sites),
+        sleep=no_sleep,
         clock=lambda: 0.0,
+        stop_check=never_stopped,
+        counter=FakeCounter(),
         **extra,
     )
 
