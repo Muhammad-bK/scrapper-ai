@@ -78,8 +78,8 @@ The prompt has these parts, in this order:
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_ai_prompt.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_ai_prompt.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 
