@@ -82,9 +82,9 @@ With the `db` fixture. Set up a site with five vacancies by calling `apply_run_r
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_vacancies_apply.py tests/test_vacancies_pull.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] `src/vacancies.py` is under 300 lines. If not, move `pull` and `coverage` to `src/delivery.py` and say so in the hand-off
+- [x] `uv run pytest tests/test_vacancies_apply.py tests/test_vacancies_pull.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] `src/vacancies.py` is under 300 lines. If not, move `pull` and `coverage` to `src/delivery.py` and say so in the hand-off
 
 ## Not in this ticket
 
