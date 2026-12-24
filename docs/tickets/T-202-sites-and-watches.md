@@ -52,6 +52,7 @@ def is_stopped(site_id: int) -> bool: ...
 - `create_watch` stores `criteria.model_dump()`. A second watch for the same site and owner raises `ValueError("watch already exists")`. An `owner_id` that does not fit `^[A-Za-z0-9_-]{1,64}$` raises `ValueError` before any SQL runs.
 - `get_watch_for_owner` returns `None` when the watch exists but belongs to someone else.
 - `active_watches` returns watches with `status = 'active'`. Each row's `criteria` is returned as a `Criteria` object under the key `criteria`.
+- `owner_watches_site` is true when the owner has a watch on the site, whatever its status.
 - `is_stopped` is true when `sites.stopped` is true or `service_state.stop_all` is `true`.
 
 `owner_id` is an opaque id chosen by Job Engine. Do not add a column or a parameter for a name, an email, a CV, or anything else about a person.
@@ -74,6 +75,7 @@ With the `db` fixture:
 - `owner_id="a b"` raises `ValueError`.
 - `get_watch_for_owner(watch_id, "someone-else")` returns `None`.
 - `active_watches` leaves out a watch whose status was set to `paused`.
+- `owner_watches_site` stays true for that paused watch, and is false for an owner with no watch.
 - `is_stopped` follows both switches.
 
 ## Done when

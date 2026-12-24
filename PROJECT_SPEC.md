@@ -16,12 +16,12 @@ This file is the map of the project: what is being built, in which order, and ho
 
 ## Where the project stands
 
-Last updated: 19 December 2026.
+Last updated: 25 December 2026.
 
 | Area | State |
 | --- | --- |
-| Requirements | Complete. SRD version 1.1 |
-| Design | Complete. SDD version 1.2 |
+| Requirements | Complete. SRD version 1.2 |
+| Design | Complete. SDD version 1.3 |
 | Tickets | Written: 93, none started |
 | Code | None yet. The first ticket is [T-001](docs/tickets/T-001-project-scaffold.md) |
 | Tests | None yet |
@@ -62,7 +62,7 @@ Five rules shape everything: recipes are data; every request goes through one do
 | Public careers pages that plain web requests can read | Sites that need a real browser, a login or a CAPTCHA |
 | One AI set-up per site, and repairs a person starts and approves | AI on a schedule, and automatic repair |
 | Hand-written recipes by the operator | Generated code of any kind |
-| A private watch-list per user, shown inside Job Engine | Shared lists, roles, a separate dashboard |
+| One site list for the whole platform, managed by Job Engine's admins | Private or user-added site lists, roles inside the scraper, a separate dashboard |
 | New jobs waiting in Job Engine | Emails, digests and alerts |
 | One service next to Job Engine, with its own database | Any cloud service of its own |
 
@@ -123,7 +123,7 @@ A1 to A7 are the SRD's measures M1 to M7. The targets for A2, A6 and A7 are work
 | Set the AI key and prices, and allow up to 25 USD for the AI recipe test | E-06, T-417 |
 | Start the live safety check. It makes at most 10 requests, to `example.com` only | E-05 |
 | Decide the working numbers after the experiment | E-07 |
-| Start Job Engine's side: the new source, the watch-list page, the status page | The S1 pass marks, and the pilot |
+| Start Job Engine's side: the new source, the admins' site list page, the status page | The S1 pass marks, and the pilot |
 | Choose where both services run | T-702 |
 | Choose a licence for this public repository | Nothing technical |
 
@@ -137,7 +137,7 @@ Kept out of release 1 on purpose. None of it has tickets yet.
 | Automatic repair | Release 1 repairs only when a person asks and approves |
 | Email digests and new-job alerts | Job Engine delivers in the app first |
 | AI calls through Job Engine's own gateway, with shared budgets | Job Engine has to build that gateway first |
-| Shared or curated site lists, and roles | Release 1 has private watch-lists only |
+| Sites that users add for themselves, and roles inside the scraper | Release 1 has one site list, managed by Job Engine's admins |
 | Templates for common job platforms | Added one by one from what the census finds |
 | Filtering on seniority and language inside the scraper | Job Engine's own gates do this better today |
 

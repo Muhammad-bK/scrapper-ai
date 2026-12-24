@@ -1,6 +1,6 @@
 # Job Scraper · Software design (SDD)
 
-Version 1.2 · 19 December 2026. This document says **how** the scraper is built. [SRD.md](SRD.md) says **what** it must do. [TECH_STACK.md](TECH_STACK.md) lists the tools. Tickets in [tickets/](tickets/README.md) turn this design into small jobs.
+Version 1.3 · 25 December 2026. This document says **how** the scraper is built. [SRD.md](SRD.md) says **what** it must do. [TECH_STACK.md](TECH_STACK.md) lists the tools. Tickets in [tickets/](tickets/README.md) turn this design into small jobs.
 
 When a ticket and this document disagree, this document wins. When this document and the SRD disagree, the SRD wins and this document needs a fix.
 
@@ -121,7 +121,7 @@ The scraper has its own database, `job_scraper`, and its own login. It cannot re
 | Table | One row is | Key columns |
 | --- | --- | --- |
 | `sites` | One careers site, shared by all users who watch it | `url` (unique), `state`, `allowed_hosts`, `interval_seconds`, `next_run_at`, `stopped` |
-| `watches` | One user's interest in one site | `site_id`, `owner_id`, `criteria`, `status` |
+| `watches` | One owner's interest in one site | `site_id`, `owner_id`, `criteria`, `status` |
 | `recipes` | One version of a site's recipe | `site_id`, `version`, `state`, `origin`, `body`, `proven`, `sample` |
 | `runs` | One collection or sample run | `outcome`, `reason`, `complete`, counts |
 | `vacancies` | One job on one site | `vacancy_key`, `status`, `first_seen`, `last_seen`, `change_seq` |
@@ -913,7 +913,9 @@ All calls are JSON over HTTP on a private network. The path starts with `/v1`. E
 
 `SCRAPER_SERVICE_TOKENS` holds one or two tokens, separated by a comma. Two tokens allow a change without downtime: add the new one, switch Job Engine, remove the old one. Tokens are compared with `hmac.compare_digest`.
 
-A call that names an `owner_id` is answered only if that owner has a watch on the site. Otherwise the answer is 404 (SEC-13).
+A call that names an `owner_id` is answered only if that owner has a watch on the site. Otherwise the answer is 404 (SEC-13). A watch of any status counts, also a paused one.
+
+**Owners and roles.** The scraper has no roles. Job Engine uses one owner id for the platform's admins and one for each profile (SRD decision O5), and the scraper treats them all alike. Where this design or a ticket says "the user" for an action on a site, such as approving a sample or starting a repair, Job Engine decides who that is. In release 1 it is an admin.
 
 ### 10.1 Calls by stage
 
@@ -1468,3 +1470,4 @@ Each decision lists the options that were weighed and why one won. The test for 
 | X39 | Where does a site go when set-up ends without a recipe? | `needs_attention`, back to `registered` | Back to `registered`, with the reason | The user can simply start again, with a hint or a larger budget. `needs_attention` is kept for a site that worked before |
 | X40 | How does a user try again on an unsupported site, or after a redirect to another host? | A new route, registering the same URL again | Registering again, with the extra host when needed | No new route. It works only while the site has no working recipe |
 | X41 | What happens to a failing site when its repair proposal is rejected? | It becomes `active`, it stays as it was | It stays `needs_attention` | Rejecting a proposal fixes nothing, so the status must keep saying so |
+| X42 | How does the scraper support sites that only admins manage (SRD decision O5)? | Roles inside the scraper, owner ids only | Owner ids only. Job Engine uses one id for its admins and one for each profile. A watch of any status lets its owner act on the site | The scraper stays free of roles and personal data, and its data and interface do not change |

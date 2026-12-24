@@ -1,13 +1,13 @@
 # Job Scraper · Requirements (SRD)
 
-Version 1.1 · 19 December 2026. This file is the source of truth for requirements in this repository. The design that meets them is in [SDD.md](SDD.md).
+Version 1.2 · 25 December 2026. This file is the source of truth for requirements in this repository. The design that meets them is in [SDD.md](SDD.md). Version 1.2 gives site management to Job Engine's admins (decision O5).
 
 The Job Scraper watches the careers sites Job Engine cannot read, so nobody checks them by hand. An AI works out each new site once. A plain engine then collects on a schedule with no AI, and Job Engine pulls each user's matching jobs.
 
 - **Goal:** automate the manual check, capture high-yield jobs within 24 hours, and stay inside a spending cap. Seven measures over a 14-day pilot decide success.
 - **Shape:** a separate service on the same server as Job Engine. Job Engine routes each careers URL, pulls results, and stays the judge of identity, eligibility and rating.
 - **AI:** a committed part of the product, used at set-up and for approved repairs only. A failed test leads to a cheaper retry within a fixed budget.
-- **Release 1:** plain-request sites, private watch-lists and in-app delivery. No browser, no logins, no notifications.
+- **Release 1:** plain-request sites, one site list managed by admins, and in-app delivery. No browser, no logins, no notifications.
 - **Size:** 82 requirements in three build stages, and 41 of them make the bare-bones pipeline. All 17 points where the plan met Job Engine's rules have an agreed answer.
 
 ## Goal and success measures
@@ -46,7 +46,7 @@ Release 1 covers public careers pages that plain web requests can read, for a sm
 | --- | --- |
 | Careers pages and job boards that Job Engine's connectors cannot read | Boards Job Engine already reads; they stay with its connectors |
 | Sites readable with plain web requests | Sites that need a real browser |
-| A private watch-list per user | Shared or admin-approved site lists, and roles |
+| One site list for the whole platform, managed by Job Engine's admins | Private or user-added site lists, and roles inside the scraper |
 | One AI set-up per site, plus repairs a person approves | Recurring AI extraction and automatic repair |
 | Hand-written recipes by the operator | Generated code of any kind |
 | New jobs waiting in Job Engine | Email digests and alerts |
@@ -59,7 +59,7 @@ Release 1 covers public careers pages that plain web requests can read, for a sm
 | --- | --- | --- | --- |
 | S0 Experiment | Site census, freshness benchmark, AI recipe test, empty-versus-broken test, safety spike | Yes, capped | The AI test meets its marks, or the method changes and the test repeats within its budget |
 | S1 Bare-bones pipeline | Engine, one hand-written recipe, criteria filter and Job Engine intake, on a laptop | No | Fraunhofer jobs reach Job Engine with matching counts |
-| S2 AI set-up | Watch-list, permission, investigation, validation and sample approval | Yes | One hand-built site goes from URL to approved recipe inside the caps |
+| S2 AI set-up | Site list, permission, investigation, validation and sample approval | Yes | One hand-built site goes from URL to approved recipe inside the caps |
 | R1 Pilot | Schedule, change check, life cycle, repair and status pages, on the shared server | Set-up only | The seven success measures hold for 14 days |
 
 S0 and S1 run in parallel. S1 needs 41 of the 82 requirements and no AI.
@@ -68,19 +68,19 @@ Release 2 holds what waits: digests, alerts, automatic repair, a browser if a si
 
 ## How it works
 
-Set-up runs once per site and is the only step that may use AI. A repair is the same step, started again by the user. Collection repeats on the interval with no AI.
+Set-up runs once per site and is the only step that may use AI. A repair is the same step, started again by an admin. Collection repeats on the interval with no AI.
 
 ```mermaid
 flowchart TD
     subgraph A["Job Engine · add a site"]
-        a1["Add careers URLs<br/>a private watch-list"] --> a2["Route by platform<br/>plain rules, no AI"]
+        a1["An admin adds careers URLs<br/>one list for the platform"] --> a2["Route by platform<br/>plain rules, no AI"]
         a2 -->|supported board| a3["Job Engine connector"]
     end
     subgraph B["Scraper · set-up, once per site"]
-        b1["Assess the site<br/>robots.txt, structure, size"] --> b2["Write the recipe<br/>AI once, or by hand"] --> b3["Approve a sample<br/>the user checks real jobs"]
+        b1["Assess the site<br/>robots.txt, structure, size"] --> b2["Write the recipe<br/>AI once, or by hand"] --> b3["Approve a sample<br/>an admin checks real jobs"]
     end
     subgraph C["Scraper · every interval, no AI"]
-        c1["Collect<br/>list first, then new details"] --> c2["Track each vacancy<br/>new, changed, closed"] --> c3["Filter by criteria<br/>report what was held back"]
+        c1["Collect<br/>list first, then new details"] --> c2["Track each vacancy<br/>new, changed, closed"] --> c3["Filter for each profile<br/>report what was held back"]
     end
     subgraph D["Job Engine · intake"]
         d1["Pull matches<br/>with counts and outcome"] --> d2["Gates and rating<br/>Job Engine decides"] --> d3["New jobs wait in the app"]
@@ -94,6 +94,18 @@ flowchart TD
 
 Job Engine owns the first and last band, and the scraper owns the two in the middle. A supported board never reaches the scraper, because Job Engine's own connector reads it.
 
+### Who does what
+
+Job Engine has two roles, admin and user.
+
+| Who | Does |
+| --- | --- |
+| An admin | Adds sites, and decides about each one: AI cost, the sample, repair, roll-back, interval, pause and removal |
+| Every onboarded profile | Gets the jobs of every active site, filtered by the criteria its user chose to share |
+| A user | Chooses which criteria their profile shares, and sees what the filter held back |
+
+The scraper has no roles of its own. It sees only opaque ids: one that stands for the platform's admins, and one for each profile. Job Engine decides who may do what.
+
 ## Functional requirements
 
 There are 59 functional requirements: 27 for the bare-bones pipeline (S1), 12 for AI set-up (S2) and 20 for the pilot (R1).
@@ -104,25 +116,25 @@ The last column names the earlier requirement row or the decision each one comes
 
 | ID | Requirement | Stage | From |
 | --- | --- | --- | --- |
-| REG-1 | A user adds careers URLs to a private watch-list in Job Engine, one or several at a time | S2 | WEB-01, WEB-05, D4.8, D8.8 |
+| REG-1 | An admin adds careers URLs to the platform's site list in Job Engine, one or several at a time | S2 | WEB-01, WEB-05, O5, D8.8 |
 | REG-2 | Job Engine routes each URL by plain rules: a supported board goes to its own connector, anything else to the scraper | S2 | D4.3, EXE-11 |
 | REG-3 | The scraper assesses a new site with no AI: robots.txt, reachability, platform marks, structured job data, sitemap and size | S2 | WEB-03 |
 | REG-4 | The scraper reports a site as unsupported, with the reason, when it needs a login or a browser, or is disallowed | S2 | FR-12 |
-| REG-5 | A site the scraper already holds is recognised, and its recipe is reused | R1 | WEB-04, D5.3 |
-| REG-6 | A user pauses, resumes or removes a watch. Removal deletes that user's criteria | R1 | D5.13 |
+| REG-5 | A site the scraper already holds is recognised, and its recipe is reused. Job Engine adds one watch per onboarded profile to an active site | R1 | WEB-04, D5.3, O5 |
+| REG-6 | An admin pauses, resumes or removes a site. Removing a profile's watch deletes that profile's criteria | R1 | D5.13, O5 |
 
 ### Set-up and AI
 
 | ID | Requirement | Stage | From |
 | --- | --- | --- | --- |
 | SET-1 | The operator can supply a hand-written recipe for any site | S1 | D4.8, D8.9 |
-| SET-2 | The user previews extracted jobs and approves them before a recipe goes live | S1 | WEB-11, WEB-12 |
-| SET-3 | Before paid AI work on a site, the user sees the maximum cost and gives permission | S2 | WEB-07 |
+| SET-2 | An admin previews extracted jobs and approves them before a recipe goes live | S1 | WEB-11, WEB-12 |
+| SET-3 | Before paid AI work on a site, an admin sees the maximum cost and gives permission | S2 | WEB-07 |
 | SET-4 | Set-up tries the cheapest method first: plain analysis, then one AI call, then a capped loop, then a stronger model | S2 | O1, D7.10, D7.11 |
 | SET-5 | The AI proposes a recipe from sanitised page views, within caps on calls, fetches, time and cost | S2 | AI-01 to AI-04, AI-09 |
 | SET-6 | Every proposed recipe is run against the live site and validated before the user sees it | S2 | AI-05 |
 | SET-7 | The AI may revise a failed recipe within the same caps | S2 | AI-06 |
-| SET-8 | The user may add a plain-language hint or a corrected URL | S2 | AI-07, WEB-13 |
+| SET-8 | An admin may add a plain-language hint or a corrected URL | S2 | AI-07, WEB-13 |
 | SET-9 | When a cap is reached, set-up stops and reports what it tried | S2 | AI-10 |
 | SET-10 | Every AI call records its model, tokens and cost against the site | S2 | FIN-01 |
 
@@ -137,13 +149,13 @@ The last column names the earlier requirement row or the decision each one comes
 | RCP-5 | Each recipe declares its anchors, its empty-page marker and, where the site has one, a count source | S1 | D6.4, D6.5 |
 | RCP-6 | Every run stops at limits on pages, requests, bytes and time | S1 | EXE-10 |
 | RCP-7 | Each approved recipe keeps recorded pages, and engine changes are replayed against them | S1 | D8.6 |
-| RCP-8 | Recipes keep versions, and the user can roll back to the previous one | R1 | KNO-02, REP-08 |
+| RCP-8 | Recipes keep versions, and an admin can roll back to the previous one | R1 | KNO-02, REP-08 |
 
 ### Collection and monitoring
 
 | ID | Requirement | Stage | From |
 | --- | --- | --- | --- |
-| COL-1 | A user or Job Engine can start a collection on demand | S1 | MON-01, MON-04 |
+| COL-1 | An admin or Job Engine can start a collection on demand | S1 | MON-01, MON-04 |
 | COL-2 | A run starts with a list pass, and fetches details only for new or changed vacancies | S1 | D6.2 |
 | COL-3 | Every run ends with one of six outcomes and a reason code | S1 | REP-01, REP-03, D6.7 |
 | COL-4 | A zero-result run counts as healthy only when the recipe's anchors or its empty-page marker are present | S1 | REP-02, D6.5 |
@@ -171,21 +183,21 @@ The last column names the earlier requirement row or the decision each one comes
 
 | ID | Requirement | Stage | From |
 | --- | --- | --- | --- |
-| DEL-1 | The user chooses which search criteria each watch shares with the scraper | S1 | D4.6 |
+| DEL-1 | Each user chooses which search criteria their profile shares with the scraper | S1 | D4.6 |
 | DEL-2 | On sites of up to 300 jobs the scraper collects everything. Above that, shared criteria narrow the collection | S1 | D4.5 |
 | DEL-3 | The scraper returns vacancies that match the shared criteria loosely. Unknown values are kept | S1 | D4.7, D7.6 |
 | DEL-4 | Every pull returns counts of collected, matched, held-back and incomplete vacancies | S1 | D7.7 |
 | DEL-5 | Job Engine pulls by cursor, and a repeated pull is safe | S1 | JIN-05, D7.1 |
 | DEL-6 | Scraper jobs enter Job Engine as one more source, and pass its gates, de-duplication and rating | S1 | JIN-06, JIN-07, D7.5 |
-| DEL-7 | Job Engine can list the titles a watch held back | R1 | D7.7 |
-| DEL-8 | Job Engine shows the new jobs per watched site since the user's last visit | R1 | JIN-11, O3 |
+| DEL-7 | Job Engine can list the titles a profile's watch held back | R1 | D7.7 |
+| DEL-8 | Job Engine shows the new jobs per site since the user's last visit | R1 | JIN-11, O3 |
 | DEL-9 | A scraper job's page shows its source site, first seen and last seen | R1 | New, D5.8 |
 
 ### Repair
 
 | ID | Requirement | Stage | From |
 | --- | --- | --- | --- |
-| REP-1 | The user can start a re-investigation. The AI receives the old recipe, the failure evidence and an optional hint | R1 | REP-05, D6.10 |
+| REP-1 | An admin can start a re-investigation. The AI receives the old recipe, the failure evidence and an optional hint | R1 | REP-05, D6.10 |
 | REP-2 | A repaired recipe is validated on the live site and the recorded pages, then needs approval | R1 | REP-06, REP-07, SEC-14 |
 | REP-3 | The last working recipe stays active until the new one is approved | R1 | REP-04 |
 
@@ -222,7 +234,7 @@ Missing optional values stay empty. Descriptions are plain text, capped at 50,00
 
 ### Shared criteria
 
-A watch can share seven kinds of search criteria: role keywords, excluded title keywords, locations, a remote flag, employment types, seniority and languages. The user chooses which ones.
+A profile's watches can share seven kinds of search criteria: role keywords, excluded title keywords, locations, a remote flag, employment types, seniority and languages. The profile's user chooses which ones.
 
 A vacancy matches when a role keyword appears in its title or text and no excluded keyword appears in its title. A location or contract type the scraper cannot read counts as a match.
 
@@ -245,21 +257,21 @@ The six outcomes are the ones Job Engine's spec already names. The reason code i
 | Start a collection | Run one site now | S1 |
 | Load a recipe | Store a hand-written recipe | S1 |
 | Approve or reject a sample | Put a recipe live, or send it back | S1 |
-| Register a site and watch | Add a URL with the criteria the user shares | S2 |
+| Register a site and watch | Add a URL, or add a profile's watch to a known site with the criteria that profile shares | S2 |
 | Start set-up or repair | Begin a capped AI investigation | S2 |
 | Site status | State, last outcome, last success, next run, cost | R1 |
 | Held-back titles | Titles the filter did not send | R1 |
-| Change a watch | Interval, pause, resume, remove | R1 |
+| Change a watch | Criteria, interval, pause, resume, remove | R1 |
 | Remove an owner | Delete all data held for one owner | R1 |
 | Health | Scheduler and database state | R1 |
 
-Every call carries the service token and a version. The scraper knows each owner only by an opaque id.
+Every call carries the service token and a version. The scraper knows each owner only by an opaque id. Job Engine uses one id for the platform's admins and one for each profile.
 
 ## Quality requirements
 
 There are 23 quality requirements: 14 for the bare-bones pipeline, 4 for AI set-up and 5 for the pilot.
 
-Safety comes first because the scraper fetches addresses that users type in, from the host that also holds Job Engine.
+Safety comes first because the scraper fetches addresses that people type in, from the host that also holds Job Engine.
 
 ### Safety
 
@@ -317,10 +329,10 @@ Job Engine is a separate project with its own repository and rules. This section
 | JE-1 | Store a posting key, a canonical URL, first seen and the source's own dates on each job | S1 |
 | JE-2 | Read the scraper as one more job source: pull by cursor, and record coverage and outcome | S1 |
 | JE-3 | Never fetch a scraper job's URL to fill its description | S1 |
-| JE-4 | Offer a private watch-list: paste URLs, send supported boards to its own connectors and the rest to the scraper | S2 |
+| JE-4 | Extend its admin-managed source list: an admin pastes URLs, supported boards go to its own connectors and the rest to the scraper. Open one watch per onboarded profile on each active site | S2 |
 | JE-5 | Read every board it supports, in each region where that board is hosted | S2 |
-| JE-6 | Let the user choose which search criteria each watch shares | S2 |
-| JE-7 | Show site pages: status, sample approval, repair, interval, pause, held-back titles and costs | R1 |
+| JE-6 | Let each user choose which search criteria their profile shares | S2 |
+| JE-7 | Show site pages. For admins: status, sample approval, repair, interval, pause and costs. For each user: new jobs per site and held-back titles | R1 |
 | JE-8 | Record the agreements below in its own spec before code relies on them | S1 |
 
 ### What can wait
@@ -344,12 +356,12 @@ The pilot depends on JE-12. Until the shared host exists, both systems run on a 
 | C4 | Job identity | Posting ID, then canonical URL. Job Engine stores both | D5.4, JE-1 |
 | C5 | Browser automation | None in release 1 | O2 |
 | C6 | Deployment | One more container on the same host | D4.4, D7.22, JE-8 |
-| C7 | Which sites may be added | Any user adds sites. Yield is reported, and empty sites get a pause suggestion | D4.8, D6.13 |
-| C8 | Who manages site lists | Private watch-lists with no approval step | D4.8 |
+| C7 | Which sites may be added | Admins add sites. Yield is reported, and empty sites get a pause suggestion | O5, D6.13 |
+| C8 | Who manages site lists | One list for the whole platform, managed by Job Engine's admins | O5 |
 | C9 | Work order | The scraper is built in parallel with Job Engine's own work | O4 |
 | C10 | Who calls whom | Job Engine pulls | D7.1 |
 | C11 | Who filters | A loose filter in the scraper with coverage counts. Job Engine judges | D4.5, D4.7, D7.6 |
-| C12 | Sharing across accounts | Recipes and collections are shared. Watches and results are private | D4.8, D5.3 |
+| C12 | Sharing across accounts | Sites, recipes and collections are shared by the platform. Each profile's criteria and results are private | O5, D5.3 |
 | C13 | Where scraper jobs enter | As one more source | D7.5, JE-2 |
 | C14 | What a job's age means | First seen, last seen and the site's dates travel separately | D5.8, JE-1 |
 | C15 | Description fetching | Full descriptions only. Job Engine never fetches scraper URLs | D5.7, JE-3 |
@@ -397,7 +409,7 @@ No test points at real profiles or a shared database. Paid AI calls happen only 
 
 ## Decision log
 
-Seventy-two questions are settled. The owner answered twelve: eight in round 4 and four product-shaping ones. The other 60 were picked against the goal.
+Seventy-three questions are settled. The owner answered thirteen: eight in round 4 and five product-shaping ones. The other 60 were picked against the goal.
 
 Each pick had to pass three tests: it serves the goal, it fits Job Engine's written rules, and it costs the least. Round 4 holds the owner's earlier answers.
 
@@ -409,6 +421,7 @@ Each pick had to pass three tests: it serves the goal, it fits Job Engine's writ
 | O2 | Does release 1 include a browser? | No | Sites that need one are reported as unsupported |
 | O3 | How do new jobs reach the user? | In the app only | No email and no alerts in release 1 |
 | O4 | Does the scraper wait for Job Engine's milestones? | No. It runs in parallel, with small slices | Three Job Engine slices move forward |
+| O5 | Who adds and manages sites? | Admins only, in one list for the whole platform. Decided on 25 December 2026, after Job Engine built admin-managed sources | Every onboarded profile gets the jobs of every active site, filtered by its own criteria. This replaces the "any user" part of D4.8 and the private lists of D5.3 and D7.23 |
 
 ### Round 4: the owner's earlier answers
 
@@ -421,7 +434,7 @@ Each pick had to pass three tests: it serves the goal, it fits Job Engine's writ
 | D4.5 | How much does the scraper collect? | Everything below a size limit (working value 300 jobs), coarse filters above |
 | D4.6 | Which search criteria reach the scraper? | The user chooses how much to share |
 | D4.7 | Who decides relevance? | Job Engine decides. The scraper filters by the user's criteria before sending |
-| D4.8 | Who may add sites? | Any user, and only their own profiles see the jobs. For now the user is also the admin, with access to the code |
+| D4.8 | Who may add sites? | Any user, and only their own profiles see the jobs. For now the user is also the admin, with access to the code. Replaced in part by O5: admins add sites |
 
 ### Round 5: vacancy data
 
@@ -479,7 +492,7 @@ Each pick had to pass three tests: it serves the goal, it fits Job Engine's writ
 | D7.12 | What does the AI see? | Raw pages, sanitised views | Sanitised page structure, the recipe schema, errors and the user's hint | Less text lowers cost and leaves less room for planted instructions |
 | D7.13 | What can the AI do? | Run code, browse freely, two actions | Ask for a page on approved hosts, and submit a recipe | Two actions are easy to police |
 | D7.14 | How is fetching made safe? | Trust the URL, check the address | Resolve, check and pin addresses. Deny private ranges, re-check redirects, cap size and time | A typed URL must not reach the host's own network |
-| D7.15 | Which hosts may be fetched? | Any, the site's domain, plus approved hosts | The site's domain, plus hosts the user approves at set-up | Careers pages often sit on a second domain |
+| D7.15 | Which hosts may be fetched? | Any, the site's domain, plus approved hosts | The site's domain, plus hosts an admin approves at set-up | Careers pages often sit on a second domain |
 | D7.16 | How does the scraper treat site rules? | Ignore them, obey them | Obey robots.txt and use an honest user agent. No logins, CAPTCHAs or evasion | It keeps collection defensible |
 | D7.17 | What can a recipe express? | Generated code, XPath, three selector kinds | CSS selectors, JSON paths and regular expressions | They cover HTML and JSON sites with nothing executable |
 | D7.18 | Where is data stored? | Job Engine's database, a second server, its own database | Its own database and role on the shared PostgreSQL server | It isolates the data without a second server |
@@ -487,7 +500,7 @@ Each pick had to pass three tests: it serves the goal, it fits Job Engine's writ
 | D7.20 | Build or adopt the engine? | Adopt a crawler framework, build a small one | A small engine of its own. An existing library only in the experiment | The safety rules must hold on every request |
 | D7.21 | How are tasks queued? | A broker, memory, a database table | A task table with leases in PostgreSQL | It survives restarts, and a broker is more than this scale needs |
 | D7.22 | How is it deployed? | A second host, one more container | One more container in the same Compose project, not public | It costs least and has one place to operate |
-| D7.23 | Where is the user interface? | A scraper web app, pages in Job Engine | Two pages in Job Engine: the watch-list and the site detail | Users have one product to learn |
+| D7.23 | Where is the user interface? | A scraper web app, pages in Job Engine | Two pages in Job Engine: the admin's site list and the site detail | Users have one product to learn |
 
 ### Round 8: proof, pilot and operation
 
@@ -515,7 +528,7 @@ No open item blocks the start of S0 or S1. Six items stay open, and each has a p
 | How fast jobs appear and vanish on real sites | The evidence is a one-day snapshot | The freshness benchmark in S0 |
 | The earlier feasibility assessment | It was referenced but never available | The owner shares it, or S0 replaces it |
 | The shared host | It is not chosen, and real CVs wait for Job Engine's own hosting and recovery checks | Job Engine reports those checks as done |
-| Each site's terms of use | They need a human reading per site | The user confirms at sample approval |
+| Each site's terms of use | They need a human reading per site | An admin confirms at sample approval |
 | Drift between the scraper's filter and Job Engine's gates | Two filters can disagree over time | Held-back titles are reviewed during the pilot |
 
 ### Risks

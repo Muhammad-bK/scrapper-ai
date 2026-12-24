@@ -22,7 +22,7 @@ All of these must be true. If one is not, the pilot does not start.
 | Condition | Who |
 | --- | --- |
 | `verify_s1.py`, `verify_s2.py` and `verify_r1.py` pass | Any agent |
-| Job Engine's side is ready: the new source, the watch-list page, the status page, and a fallback when the scraper is off | Job Engine's own tickets |
+| Job Engine's side is ready: the new source, the admins' site list page, the status page, and a fallback when the scraper is off | Job Engine's own tickets |
 | Job Engine reports its own hosting and recovery checks as done, if real CVs are involved | The owner |
 | A place to run both services is chosen | The owner. Not decided in this repository |
 | At least 5 sites are chosen, and their terms of use were read | The owner |

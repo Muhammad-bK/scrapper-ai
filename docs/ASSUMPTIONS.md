@@ -6,7 +6,7 @@ How to use it: read a row, and if you disagree, say so. The last column tells wh
 
 When an assumption is confirmed or replaced, remove its row and record the decision in the SRD's decision log.
 
-Last updated: 19 December 2026.
+Last updated: 25 December 2026.
 
 ## About this repository
 
@@ -40,8 +40,9 @@ Last updated: 19 December 2026.
 | C5 | A changed description alone is not reported as a change. Only title, location, contract type, pay and closing date are | It follows the SRD. The pilot will show whether it is missed | Add the description to the watched fields. Expect many more "changed" events |
 | C6 | Job Engine pulls one watch at a time and keeps one cursor per watch. When a watch's criteria change, Job Engine sets that cursor back to 0 | A new watch on an old site would otherwise miss the jobs already there | A different pull shape changes the contract for both projects |
 | C7 | A closed job is delivered as a `closed` event | Job Engine can then stop showing a job that is gone | Leave closed jobs out of the pull |
-| C8 | In release 1 the user is also the operator. So any watcher of a shared site may stop it, roll it back or start a repair, and any caller with the service token may stop all collection | The owner said to treat the user as the admin for now | Roles are a release 2 item |
-| C9 | The first user who registers a site approves its recipe. Users who add the same site later reuse it without a new approval | One approval per site keeps set-up cheap | Ask every watcher to approve. More clicks, same recipe |
+| C8 | The scraper has no roles. Any owner id with a watch on a site may stop it, roll it back or start a repair, and any caller with the service token may stop all collection. Job Engine is the one that limits these actions to admins | The SRD gives site decisions to admins (decision O5), and the scraper sees only opaque ids | Roles inside the scraper are a release 2 item |
+| C9 | A site's recipe is approved once, under the id Job Engine uses for its admins. The profile watches Job Engine adds later reuse it without a new approval | One approval per site keeps set-up cheap | Ask for an approval per profile. More clicks, same recipe |
+| C19 | Job Engine uses one owner id for its admins and one for each profile. The admins' watch shares no criteria, so Job Engine should pause it once a profile watch exists. Otherwise a site with more than 300 jobs is read in full. A paused watch still lets its owner act on the site | The admin model (decision O5) had to fit the scraper without changing its data or interface. See SDD decision X42 | A separate "manager" call in the scraper would be cleaner. It costs a few new tickets |
 | C10 | A repaired recipe is checked on the live site, and against the jobs already known: at least half of the jobs it reads must be known vacancies. It is **not** replayed against the old recorded pages | The SRD says "the live site and the recorded pages". But old pages show the old layout, which a repair is meant to leave behind. So this is a deliberate change from the SRD's wording (SDD decision X20) | Say so, and the check is redesigned |
 | C11 | A recipe approved on a site with no jobs holds its first real jobs back. It asks for a second look at a fresh sample before anything is delivered | It has never read a real job, so its first result is unproven | Deliver at once, and accept the risk of wrong first jobs |
 | C12 | "Hand-built sites" in the SRD's pass marks means careers sites a company built itself, as opposed to sites hosted on a standard job platform. The AI test uses eight real ones, picked from the census | They are the hard cases, and the SRD says the census picks the test sites | If it meant made-up test sites, tickets E-06 and T-417 change to use fixtures |

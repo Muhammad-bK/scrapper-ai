@@ -65,7 +65,7 @@ The experiment tickets belong to stage S0, which runs beside stage S1. Each one 
 
 ## What the scraper cannot finish alone
 
-Three stage pass marks need work in Job Engine's own repository: a new job source that pulls from the scraper, a watch-list page, a status page, and a fallback for when the scraper is off. That work is listed in [SRD.md](../SRD.md) under "What the scraper needs from Job Engine". Its tickets are not in this repository, because Job Engine's code is private.
+Three stage pass marks need work in Job Engine's own repository: a new job source that pulls from the scraper, a site list page for admins, a status page, and a fallback for when the scraper is off. That work is listed in [SRD.md](../SRD.md) under "What the scraper needs from Job Engine". Its tickets are not in this repository, because Job Engine's code is private.
 
 ## All tickets
 
