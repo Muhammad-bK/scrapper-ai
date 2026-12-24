@@ -80,9 +80,9 @@ With the `db` fixture:
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_sites.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] Every SQL statement passes its values as parameters. No value is put into SQL text with an f-string or `%` formatting
+- [x] `uv run pytest tests/test_sites.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] Every SQL statement passes its values as parameters. No value is put into SQL text with an f-string or `%` formatting
 
 ## Not in this ticket
 

@@ -108,7 +108,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | Ticket | Title | Depends on | Size | Needs the network or the owner | Status |
 | --- | --- | --- | --- | --- | --- |
 | [T-201](T-201-vacancy-keys.md) | Vacancy keys and canonical URLs | T-006 | Small | — | done |
-| [T-202](T-202-sites-and-watches.md) | Sites, watches and shared criteria | T-004, T-006, T-201 | Medium | — | todo |
+| [T-202](T-202-sites-and-watches.md) | Sites, watches and shared criteria | T-004, T-006, T-201 | Medium | — | done |
 | [T-203](T-203-recipe-storage.md) | Recipe storage and decisions | T-202, T-101 | Medium | — | todo |
 | [T-204](T-204-run-records-and-outcome.md) | Run records and outcome | T-202, T-114, T-005 | Medium | — | todo |
 | [T-205](T-205-matching.md) | The loose filter | T-202 | Small | — | todo |

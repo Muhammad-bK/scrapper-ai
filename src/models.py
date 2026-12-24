@@ -1,4 +1,4 @@
-"""The fixed word lists (SDD 4.2) and the recipe format (SDD 5.2, 5.3).
+"""The fixed word lists (SDD 4.2), the recipe format (SDD 5.2, 5.3) and shared criteria (SDD 9.1).
 
 A recipe is data, never code. The models below accept nothing outside their shape.
 """
@@ -8,7 +8,7 @@ from typing import Literal, Self
 from urllib.parse import urlsplit
 
 import regex
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class SiteState(StrEnum):
@@ -317,3 +317,41 @@ def recipe_hosts(recipe: Recipe) -> set[str]:
         if host:
             hosts.add(host.lower())
     return hosts
+
+
+# --- Shared criteria (SDD 9.1). The only thing the scraper keeps about a user besides an opaque id. ---
+
+CRITERIA_MAX_ENTRIES = 50
+CRITERIA_MAX_ENTRY_LENGTH = 80
+
+
+class Criteria(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    role_keywords: list[str] = []
+    excluded_title_keywords: list[str] = []
+    locations: list[str] = []
+    remote: bool | None = None
+    employment_types: list[str] = []
+    seniority: list[str] = []
+    languages: list[str] = []
+
+    @field_validator(
+        "role_keywords", "excluded_title_keywords", "locations", "employment_types", "seniority", "languages"
+    )
+    @classmethod
+    def _clean_list(cls, entries: list[str]) -> list[str]:
+        """Strip entries, drop empty ones and repeats (ignoring case), then enforce the size limits."""
+        cleaned: list[str] = []
+        seen: set[str] = set()
+        for entry in entries:
+            text = entry.strip()
+            if not text or text.casefold() in seen:
+                continue
+            seen.add(text.casefold())
+            cleaned.append(text)
+        if len(cleaned) > CRITERIA_MAX_ENTRIES:
+            raise ValueError(f"a criteria list holds at most {CRITERIA_MAX_ENTRIES} entries")
+        if any(len(text) > CRITERIA_MAX_ENTRY_LENGTH for text in cleaned):
+            raise ValueError(f"a criteria entry is at most {CRITERIA_MAX_ENTRY_LENGTH} characters")
+        return cleaned
