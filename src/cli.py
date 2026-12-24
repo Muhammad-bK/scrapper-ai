@@ -7,7 +7,8 @@ directly, never the HTTP API. Every command works on the database that `DATABASE
 import argparse
 import json
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -70,6 +71,18 @@ def _need_contact() -> None:
         raise ValueError("SCRAPER_CONTACT is not set")
 
 
+@contextmanager
+def _site_locked(site_id: int) -> Iterator[None]:
+    """Hold the site's lock, the same one the worker takes, for the whole command (T-512).
+
+    A busy site becomes a ValueError, which `main` prints as an error line and exit code 1.
+    """
+    with worker.site_lock(site_id) as taken:
+        if not taken:
+            raise ValueError("this site is busy, try again in a minute")
+        yield
+
+
 # --- Commands. Each takes the parsed arguments and returns an exit code. ---
 
 
@@ -110,7 +123,8 @@ def load_recipe(args: argparse.Namespace) -> int:
 def sample(args: argparse.Namespace) -> int:
     _recipe(args.site, args.version)
     _need_contact()
-    result = sample_recipe(args.site, args.version)
+    with _site_locked(args.site):
+        result = sample_recipe(args.site, args.version)
     for key, value in result["summary"].items():
         if key == "problems":
             continue
@@ -151,7 +165,9 @@ def reject(args: argparse.Namespace) -> int:
 def collect(args: argparse.Namespace) -> int:
     _site(args.site)
     _need_contact()
-    run = get_run(collect_site(args.site))
+    with _site_locked(args.site):
+        run_id = collect_site(args.site)
+    run = get_run(run_id)
     print(
         f"run {run['id']}: {run['outcome']}, reason={run['reason']}, seen={run['seen_count']}"
         f" site_count={run['site_count']} new={run['new_count']} changed={run['changed_count']}"

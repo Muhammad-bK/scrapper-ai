@@ -68,9 +68,9 @@ With the `db` fixture.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_worker_limits.py tests/test_worker.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] After the tests, `SELECT count(*) FROM pg_locks WHERE locktype = 'advisory'` is 0 in the test database
+- [x] `uv run pytest tests/test_worker_limits.py tests/test_worker.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] After the tests, `SELECT count(*) FROM pg_locks WHERE locktype = 'advisory'` is 0 in the test database
 
 ## Not in this ticket
 
