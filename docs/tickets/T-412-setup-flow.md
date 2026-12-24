@@ -91,9 +91,9 @@ With the `db` fixture, `FakeAi`, and prices set.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_setup_flow.py tests/test_worker.py` passes
-- [ ] `uv run pytest tests/test_import_rules.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_setup_flow.py tests/test_worker.py` passes
+- [x] `uv run pytest tests/test_import_rules.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 

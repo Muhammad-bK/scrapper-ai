@@ -18,6 +18,7 @@ from src.migrate import migrate
 from src.models import TaskKind
 from src.sample import sample_recipe
 from src.scheduler import run_scheduler
+from src.setup_flow import run_assessment, run_setup
 from src.tasks import claim, complete, fail, release, requeue_expired
 
 # The first number of the two-number advisory lock key, so a site lock never meets another lock.
@@ -41,11 +42,14 @@ def _collect(task: dict) -> dict:
     return {"run_id": collect_site(task["site_id"])}
 
 
-# Task kind -> the function that runs it. Later tickets add assess, setup, repair and retention.
+# Task kind -> the function that runs it. Later tickets add repair and retention. Every task with a
+# site, assess and setup too, runs while the worker holds that site's lock (work_once).
 HANDLERS: dict[str, Callable[[dict], dict]] = {
     TaskKind.SAMPLE: _sample,
     TaskKind.COLLECT: _collect,
 }
+HANDLERS[TaskKind.ASSESS] = lambda task: run_assessment(task["site_id"])
+HANDLERS[TaskKind.SETUP] = lambda task: run_setup(task["payload"]["attempt_id"])
 
 
 def run_task(task: dict) -> dict:

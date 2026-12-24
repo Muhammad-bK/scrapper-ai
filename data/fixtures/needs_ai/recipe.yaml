@@ -1,0 +1,20 @@
+schema_version: 1
+start_urls:
+  - https://work.quillfeather.example.test/team
+listing:
+  format: html
+  item: {css: "article.vac"}
+  fields:
+    - {name: title, css: "h2 a"}
+    - {name: url, css: "h2 a", attr: href}
+    - {name: location, css: "span.where"}
+    - {name: posting_id, css: "h2 a", attr: href, regex: "/p/(\\d+)"}
+  pagination: {kind: none}
+  count: {css: "b#n", regex: "(\\d+)"}
+  anchors:
+    - {css: "section#vacancies"}
+detail:
+  format: html
+  fields:
+    - {name: description, css: "div.text"}
+notes: "Invented site for tests. Plain analysis cannot read it; the fake AI submits this recipe."
