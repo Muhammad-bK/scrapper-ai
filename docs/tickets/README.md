@@ -150,7 +150,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | Ticket | Title | Depends on | Size | Needs the network or the owner | Status |
 | --- | --- | --- | --- | --- | --- |
 | [T-401](T-401-migration-ai-tables.md) | Migration: AI tables | T-004, T-006 | Small | — | todo |
-| [T-402](T-402-ai-gateway.md) | AI gateway | T-002, T-005 | Medium | — | todo |
+| [T-402](T-402-ai-gateway.md) | AI gateway | T-002, T-005 | Medium | — | done |
 | [T-403](T-403-ai-budget.md) | AI budget | T-401, T-002 | Medium | — | todo |
 | [T-404](T-404-page-view.md) | Page view for the AI | T-111, T-110, T-109 | Medium | — | todo |
 | [T-405](T-405-site-assessment.md) | Site assessment | T-108, T-113, T-202, E-01 | Medium | — | todo |

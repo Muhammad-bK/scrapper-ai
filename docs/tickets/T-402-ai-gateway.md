@@ -92,9 +92,9 @@ One more test, marked `@pytest.mark.paid`: a real call with a ten-word prompt an
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_llm.py tests/test_import_rules.py` passes
-- [ ] `uv run pytest` does not run the `paid` test
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_llm.py tests/test_import_rules.py` passes
+- [x] `uv run pytest` does not run the `paid` test
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 
