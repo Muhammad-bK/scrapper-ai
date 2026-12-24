@@ -71,9 +71,9 @@ Use `httpx.MockTransport` and a fake resolver that returns `93.184.216.34`.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_fetch_one.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] `httpx` is imported in `src/fetch.py` and in no other file under `src/`
+- [x] `uv run pytest tests/test_fetch_one.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] `httpx` is imported in `src/fetch.py` and in no other file under `src/`
 
 ## Not in this ticket
 
