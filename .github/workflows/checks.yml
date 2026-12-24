@@ -32,3 +32,7 @@ jobs:
       - run: uv run pytest
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      # Stage scripts also run on every change (SDD 18). Each makes and drops its own throwaway database.
+      - run: uv run python verify_s1.py
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
