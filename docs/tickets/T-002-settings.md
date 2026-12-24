@@ -43,9 +43,9 @@ Use `monkeypatch.setenv` and `monkeypatch.delenv`. Call `reset_settings_cache()`
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_config.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] No setting is read anywhere else in `src/`
+- [x] `uv run pytest tests/test_config.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] No setting is read anywhere else in `src/`
 
 ## Not in this ticket
 
