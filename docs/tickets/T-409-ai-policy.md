@@ -75,9 +75,9 @@ With `allowed_hosts = ["careers.example.test"]`:
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_ai_policy.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] `src/ai_policy.py` imports nothing from `src.fetch`, `src.llm` or `src.db`
+- [x] `uv run pytest tests/test_ai_policy.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] `src/ai_policy.py` imports nothing from `src.fetch`, `src.llm` or `src.db`
 
 ## Not in this ticket
 

@@ -157,7 +157,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | [T-406](T-406-recipe-checks.md) | Recipe checks | T-115, T-109 | Large | — | todo |
 | [T-407](T-407-sample-uses-checks.md) | The sample uses the checks | T-406, T-211, T-301, T-304 | Medium | — | todo |
 | [T-408](T-408-plain-analysis.md) | Plain analysis | T-405, T-406 | Medium | — | todo |
-| [T-409](T-409-ai-policy.md) | Policy code for AI answers | T-101, T-103 | Small | — | todo |
+| [T-409](T-409-ai-policy.md) | Policy code for AI answers | T-101, T-103 | Small | — | done |
 | [T-410](T-410-ai-prompt.md) | Building the prompt | T-404, T-409, T-102 | Medium | — | todo |
 | [T-411](T-411-ai-setup-loop.md) | AI set-up loop | T-402, T-403, T-406, T-409, T-410 | Large | — | todo |
 | [T-412](T-412-setup-flow.md) | Set-up flow | T-405, T-407, T-408, T-411, T-212 | Large | — | todo |
