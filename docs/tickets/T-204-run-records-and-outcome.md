@@ -97,9 +97,9 @@ Records, with the `db` fixture:
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_runs.py` passes, with at least 22 tests
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] `decide_outcome` touches no database and no clock
+- [x] `uv run pytest tests/test_runs.py` passes, with at least 22 tests
+- [x] `uv run ruff check src tests` reports no problems
+- [x] `decide_outcome` touches no database and no clock
 
 ## Not in this ticket
 
