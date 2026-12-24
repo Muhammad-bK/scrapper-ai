@@ -100,9 +100,9 @@ With the `db` fixture, prices set, an attempt made with `create_attempt`, and `f
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_ai_setup.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] `src/ai_setup.py` is under 250 lines
+- [x] `uv run pytest tests/test_ai_setup.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] `src/ai_setup.py` is under 250 lines
 
 ## Not in this ticket
 
