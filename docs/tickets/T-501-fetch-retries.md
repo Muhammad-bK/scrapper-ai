@@ -58,9 +58,9 @@ With a fake transport, a fake resolver, a fake `sleep` that records its argument
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_fetch_retries.py tests/test_fetch_one.py tests/test_fetch_redirects_robots.py tests/test_fetch_pacing.py` passes
-- [ ] `uv run pytest tests/test_hostile.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_fetch_retries.py tests/test_fetch_one.py tests/test_fetch_redirects_robots.py tests/test_fetch_pacing.py` passes
+- [x] `uv run pytest tests/test_hostile.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 

@@ -1,0 +1,20 @@
+schema_version: 1
+start_urls:
+  - https://careers.example.test/jobs
+listing:
+  format: html
+  item: {css: "tr.job-row"}
+  fields:
+    - {name: title, css: "a.job-link"}
+    - {name: url, css: "a.job-link", attr: href}
+    - {name: location, css: "td.location"}
+  pagination: {kind: none}
+  anchors:
+    - {css: "table#results"}
+detail:
+  format: html
+  fields:
+    - {name: description, css: "div.job-description"}
+    - {name: posted_at, css: "meta[itemprop=datePosted]", attr: content}
+  structured_data: fallback
+notes: "Invented hostile site for tests (T-116). Its pages try to make the scraper do more than read."

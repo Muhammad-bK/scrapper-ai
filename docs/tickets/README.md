@@ -101,7 +101,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | [T-113](T-113-structured-data.md) | Structured job data | T-112, T-109 | Small | — | done |
 | [T-114](T-114-engine-list-pass.md) | Engine: list pass | T-112, T-109 | Large | — | done |
 | [T-115](T-115-engine-detail-pass.md) | Engine: detail pass | T-114, T-113 | Medium | — | done |
-| [T-116](T-116-hostile-page-suite.md) | Hostile-page suite | T-108, T-115 | Medium | — | todo |
+| [T-116](T-116-hostile-page-suite.md) | Hostile-page suite | T-108, T-115 | Medium | — | done |
 
 ### Milestone 2 · Collection and vacancies
 
@@ -171,7 +171,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 
 | Ticket | Title | Depends on | Size | Needs the network or the owner | Status |
 | --- | --- | --- | --- | --- | --- |
-| [T-501](T-501-fetch-retries.md) | Retries in the fetcher | T-108 | Medium | — | todo |
+| [T-501](T-501-fetch-retries.md) | Retries in the fetcher | T-108 | Medium | — | done |
 | [T-502](T-502-scheduler.md) | Scheduler | T-212, T-207 | Medium | — | todo |
 | [T-503](T-503-failure-streak.md) | Failure streak | T-502 | Small | — | todo |
 | [T-504](T-504-change-flags.md) | Change flags | T-206, T-208 | Medium | — | todo |

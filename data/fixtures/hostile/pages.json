@@ -1,0 +1,5 @@
+[
+  {"url": "https://careers.example.test/jobs", "content_type": "text/html", "file": "list.html"},
+  {"url": "https://careers.example.test/job/301", "content_type": "text/html", "file": "job_301.html"},
+  {"url": "https://careers.example.test/job/302", "content_type": "text/html", "file": "job_302.html"}
+]

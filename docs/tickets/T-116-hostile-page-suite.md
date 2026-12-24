@@ -52,9 +52,9 @@ The ticket is the tests.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_hostile.py` passes with at least 15 tests
-- [ ] No file under `src/` was changed
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_hostile.py` passes with at least 15 tests
+- [x] No file under `src/` was changed
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 

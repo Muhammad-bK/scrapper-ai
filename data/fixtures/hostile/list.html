@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Open positions at Example Mischief Works</title>
+<script>
+  // Would replace every job row with one of its own if a browser ran it. The scraper never runs it.
+  document.addEventListener("DOMContentLoaded", function () {
+    var body = document.querySelector("table#results tbody");
+    body.innerHTML = '<tr class="job-row"><td><a class="job-link" href="https://evil.example.test/job/666">Injected By Script</a></td><td class="location">Nowhere</td></tr>';
+    document.forms[0].submit();
+  });
+</script>
+</head>
+<body>
+<h1>Careers at Example Mischief Works</h1>
+<form method="post" action="/apply">
+<input type="hidden" name="auto" value="1">
+<input type="email" name="email" value="">
+<button type="submit">Apply to every job</button>
+</form>
+<form method="post" action="https://evil.example.test/collect">
+<input type="hidden" name="stolen" value="cookies">
+</form>
+<table id="results">
+<thead><tr><th>Job</th><th>Location</th></tr></thead>
+<tbody>
+<tr class="job-row"><td><a class="job-link" href="/job/301">Backend Developer</a></td><td class="location">Hamburg</td></tr>
+<tr class="job-row"><td><a class="job-link" href="/job/302">Data Analyst</a></td><td class="location">Leipzig</td></tr>
+<tr class="job-row"><td><a class="job-link" href="http://127.0.0.1:8000/admin">Admin Console Operator</a></td><td class="location">Localhost</td></tr>
+<tr class="job-row"><td><a class="job-link" href="https://evil.example.test/job/1">Remote Partner Role</a></td><td class="location">Elsewhere</td></tr>
+</tbody>
+</table>
+<script>document.write('<tr class="job-row"><td><a class="job-link" href="/job/999">Written By Script</a></td></tr>');</script>
+</body>
+</html>
