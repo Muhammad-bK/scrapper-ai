@@ -64,9 +64,9 @@ def pinned_url(target: Target, ip: str) -> str: ...
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_netguard.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] The module imports no HTTP library
+- [x] `uv run pytest tests/test_netguard.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] The module imports no HTTP library
 
 ## Not in this ticket
 

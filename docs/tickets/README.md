@@ -88,7 +88,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | --- | --- | --- | --- | --- | --- |
 | [T-101](T-101-recipe-models.md) | Recipe models | T-006 | Medium | — | todo |
 | [T-102](T-102-recipe-files.md) | Recipe files | T-101 | Small | — | todo |
-| [T-103](T-103-address-rules.md) | Address rules | T-001 | Medium | — | todo |
+| [T-103](T-103-address-rules.md) | Address rules | T-001 | Medium | — | done |
 | [T-104](T-104-robots-rules.md) | robots.txt rules | T-004 | Small | — | todo |
 | [T-105](T-105-run-budget.md) | Run budget | T-101 | Small | — | todo |
 | [T-106](T-106-fetcher-one-request.md) | Safe fetcher: one request | T-103, T-105, T-005, T-006 | Large | — | todo |
