@@ -83,4 +83,9 @@ def main_text(page_html: str) -> str | None:
 
 
 def looks_like_html(value: str) -> bool:
-    return _TAG.search(value) is not None
+    # Search only up to the last ">": with no ">" after a "<", _TAG would rescan the rest of the text for
+    # every "<", which is quadratic on a long run of unclosed tags (hostile-page suite, SEC-4).
+    end = value.rfind(">")
+    if end < 0:
+        return False
+    return _TAG.search(value, 0, end + 1) is not None
