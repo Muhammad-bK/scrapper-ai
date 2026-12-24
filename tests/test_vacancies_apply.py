@@ -315,6 +315,7 @@ def test_known_vacancies_has_one_entry_per_key(db: str) -> None:
         "employment_type",
         "pay",
         "closes_at",
+        "text_removed_at",
     }
     assert known["id:2"]["detail_state"] == DetailState.LISTED_ONLY
     assert known["id:3"]["detail_state"] == DetailState.INCOMPLETE

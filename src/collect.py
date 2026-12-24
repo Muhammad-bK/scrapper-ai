@@ -52,11 +52,16 @@ _SAMPLE_REJECTED = "The sample was rejected. Load a new recipe or start a repair
 
 
 def needs_detail(job_key: str, fingerprint: str, known: dict[str, dict]) -> bool:
-    """True for a new job, a changed list fingerprint, or a stored job without a full detail read."""
+    """True for a new job, a changed list fingerprint, a stored job without a full detail read, or one
+    whose text retention removed (it is back, so its text must be read again)."""
     stored = known.get(job_key)
     if stored is None:
         return True
-    return stored["list_fingerprint"] != fingerprint or stored["detail_state"] in _RETRY_STATES
+    return (
+        stored["list_fingerprint"] != fingerprint
+        or stored["detail_state"] in _RETRY_STATES
+        or stored.get("text_removed_at") is not None
+    )
 
 
 def qualifies(title: str, total_seen: int, watches: list[dict], size_limit: int) -> bool:

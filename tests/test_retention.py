@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from src import worker
+from src.collect import needs_detail
 from src.db import connection
 from src.delivery import pull
 from src.identity import list_fingerprint
@@ -14,7 +15,7 @@ from src.runs import start_run
 from src.scheduler import tick
 from src.sites import create_site, create_watch
 from src.tasks import claim, complete, enqueue, get_task
-from src.vacancies import SeenJob, apply_run_results
+from src.vacancies import SeenJob, apply_run_results, known_vacancies
 
 NOW = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 TEXT_COLUMNS = (
@@ -152,6 +153,51 @@ def test_a_vacancy_without_its_text_is_in_no_pull(site: int) -> None:
     apply_retention(NOW)
 
     assert pull(watch_id, "owner-a", 0).vacancies == []
+
+
+
+def seen_again(number: int) -> SeenJob:
+    """The same invented job, listed exactly as before, with its page read again."""
+    listed = {"title": f"Invented role {number}", "url": f"https://careers.example.test/jobs/{number}"}
+    return SeenJob(
+        key=f"id:{number}",
+        key_strength=KeyStrength.STRONG,
+        fields={**listed, "description": "The invented job is back and described again. " * 20},
+        list_fingerprint=list_fingerprint(listed),
+        detail_fetched=True,
+        detail_ok=True,
+    )
+
+
+def test_a_returning_vacancy_without_its_text_has_its_page_read_again(site: int) -> None:
+    add_vacancy(site, 1, closed_days=91)
+    apply_retention(NOW)
+    job = seen_again(1)
+
+    assert needs_detail(job.key, job.list_fingerprint, known_vacancies(site))
+
+
+def test_a_returning_vacancy_gets_its_text_back_and_is_pulled_again(site: int) -> None:
+    add_vacancy(site, 1, closed_days=91)
+    watch_id = create_watch(site, "owner-a", Criteria())
+    apply_retention(NOW)
+    assert pull(watch_id, "owner-a", 0).vacancies == []
+
+    apply_run_results(
+        site_id=site,
+        recipe_version=1,
+        company_default="Example Ltd",
+        seen=[seen_again(1)],
+        dropped=0,
+        before_first_complete_run=False,
+        now=NOW + timedelta(days=1),
+    )
+
+    row = vacancy(1)
+    assert row["status"] == "open" and row["last_event"] == "reopened"
+    assert row["text_removed_at"] is None
+    assert row["description"].startswith("The invented job is back")
+    assert [v["vacancy_key"] for v in pull(watch_id, "owner-a", 0).vacancies] == ["id:1"]
 
 
 # --- runs, tasks and counts ---

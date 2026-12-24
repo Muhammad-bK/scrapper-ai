@@ -41,7 +41,7 @@ _FIELD_COLUMNS = {
 
 _KNOWN_COLUMNS = (
     "id, vacancy_key, status, detail_state, list_fingerprint, detail_fetched_at, "
-    "title, location, employment_type, pay, closes_at"
+    "title, location, employment_type, pay, closes_at, text_removed_at"
 )
 
 
@@ -188,6 +188,8 @@ def _update(
     values: dict[str, object]
     if detail_read:
         values = {**_all_field_values(job.fields, company_default), "detail_fetched_at": now}
+        # A fresh read brings back text that retention removed from a closed vacancy (SDD 13.4).
+        values["text_removed_at"] = None
     else:
         values = dict(_list_field_values(job.fields))
         if stored["detail_state"] == DetailState.FULL:
