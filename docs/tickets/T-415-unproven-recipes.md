@@ -67,9 +67,9 @@ With the `db` fixture:
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_unproven.py tests/test_collect.py` passes
-- [ ] `uv run python verify_s1.py` still passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_unproven.py tests/test_collect.py` passes
+- [x] `uv run python verify_s1.py` still passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 

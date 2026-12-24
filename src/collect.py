@@ -13,8 +13,18 @@ from src.engine import ListResult, detail_pass, list_pass
 from src.fetch import Fetcher, LiveFetcher
 from src.identity import assign_keys, list_fingerprint
 from src.matching import title_could_match
-from src.models import DetailState, Outcome, Reason, Recipe, RunKind
-from src.recipes import get_active_recipe, recipe_from_row
+from src.models import (
+    DetailState,
+    Outcome,
+    Reason,
+    Recipe,
+    RecipeOrigin,
+    RecipeState,
+    RunKind,
+    SiteState,
+    TaskKind,
+)
+from src.recipes import get_active_recipe, latest_recipe, recipe_from_row, save_recipe
 from src.runs import (
     RunCounts,
     RunDecision,
@@ -25,12 +35,17 @@ from src.runs import (
     start_run,
 )
 from src.scheduler import schedule_next
-from src.sites import active_watches, get_site, is_stopped, record_site_result
+from src.sites import active_watches, get_site, is_stopped, record_site_result, set_site_state
+from src.tasks import enqueue
 from src.vacancies import SeenJob, apply_run_results, known_vacancies
 
 # Only these outcomes may write to `vacancies`. Any other run leaves every vacancy as it was.
 _APPLIED_OUTCOMES = (Outcome.RESULTS, Outcome.PARTIAL_COVERAGE, Outcome.SUCCESSFUL_EMPTY)
 _RETRY_STATES = (DetailState.INCOMPLETE, DetailState.LISTED_ONLY)
+_UNPROVEN_DETAIL = (
+    "Jobs were found by a recipe that was approved on an empty page. A sample waits for approval."
+)
+_SAMPLE_REJECTED = "The sample was rejected. Load a new recipe or start a repair."
 
 
 def needs_detail(job_key: str, fingerprint: str, known: dict[str, dict]) -> bool:
@@ -82,6 +97,9 @@ def _collect(site_id: int, site: dict, fetcher: Fetcher | None, now: datetime) -
         fetcher.budget = budget  # the run and the fetcher count on the same budget
 
     listing = list_pass(recipe, fetcher, budget)
+    if not row["proven"] and listing.jobs:
+        _hold_for_approval(site_id, run_id, row, listing, budget)
+        return run_id
     known = known_vacancies(site_id)
     watches = active_watches(site_id)
     seen, details_left = _read_details(recipe, listing, fetcher, budget, known, watches)
@@ -116,6 +134,36 @@ def _collect(site_id: int, site: dict, fetcher: Fetcher | None, now: datetime) -
     )
     _finish(site_id, run_id, decision, counts, listing.error_detail)
     return run_id
+
+
+def _hold_for_approval(
+    site_id: int, run_id: int, row: dict, listing: ListResult, budget: RunBudget
+) -> None:
+    """An unproven recipe found its first jobs: write no vacancy and ask a user to look (SDD 12.8).
+
+    The same recipe is saved as a new version with a sample queued, unless a sample already waits or
+    the last one was rejected.
+    """
+    decision = RunDecision(
+        outcome=Outcome.SKIPPED, reason=Reason.VALIDATION_FAILED, complete=False, completeness=None
+    )
+    counts = RunCounts(
+        seen=len(listing.jobs) + listing.dropped,
+        site_count=listing.site_count,
+        pages=budget.pages,
+        requests=budget.requests,
+        bytes=budget.bytes,
+    )
+    _finish(site_id, run_id, decision, counts, _UNPROVEN_DETAIL)
+
+    latest = latest_recipe(site_id)
+    if latest["state"] == RecipeState.REJECTED:
+        set_site_state(site_id, get_site(site_id)["state"], _SAMPLE_REJECTED)
+    # Superseded: a rollback restored the unproven recipe over a later version.
+    elif latest["id"] == row["id"] or latest["state"] == RecipeState.SUPERSEDED:
+        copy = save_recipe(site_id, recipe_from_row(row), RecipeOrigin(row["origin"]))
+        enqueue(TaskKind.SAMPLE, site_id, {"version": copy["version"]})
+        set_site_state(site_id, SiteState.AWAITING_APPROVAL)
 
 
 def _skip(site_id: int, recipe_id: int | None, *, stopped: bool, has_recipe: bool) -> int:

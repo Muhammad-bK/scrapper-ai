@@ -51,6 +51,14 @@ def get_active_recipe(site_id: int) -> dict | None:
         ).fetchone()
 
 
+def latest_recipe(site_id: int) -> dict | None:
+    """The site's highest version, whatever its state."""
+    with connection() as conn:
+        return conn.execute(
+            "SELECT * FROM recipes WHERE site_id = %s ORDER BY version DESC LIMIT 1", (site_id,)
+        ).fetchone()
+
+
 def recipe_from_row(row: dict) -> Recipe:
     return Recipe.model_validate(row["body"])
 
