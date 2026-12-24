@@ -60,9 +60,9 @@ Cache, with the `db` fixture:
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_robots.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] The module imports no HTTP library
+- [x] `uv run pytest tests/test_robots.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] The module imports no HTTP library
 
 ## Not in this ticket
 
