@@ -393,6 +393,34 @@
         "title": "Outcome",
         "type": "string"
       },
+      "OwnerRemovedOut": {
+        "properties": {
+          "attempts_cleared": {
+            "title": "Attempts Cleared",
+            "type": "integer"
+          },
+          "recipes_cleared": {
+            "title": "Recipes Cleared",
+            "type": "integer"
+          },
+          "sites_retired": {
+            "title": "Sites Retired",
+            "type": "integer"
+          },
+          "watches_deleted": {
+            "title": "Watches Deleted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "watches_deleted",
+          "attempts_cleared",
+          "recipes_cleared",
+          "sites_retired"
+        ],
+        "title": "OwnerRemovedOut",
+        "type": "object"
+      },
       "OwnerRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1507,6 +1535,63 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/v1/owners/{owner_id}": {
+      "delete": {
+        "description": "Remove everything held for one owner. An unknown owner answers with zeros (PRV-2).",
+        "operationId": "delete_owner_v1_owners__owner_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "title": "Owner Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerRemovedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Owner"
       }
     },
     "/v1/ping": {

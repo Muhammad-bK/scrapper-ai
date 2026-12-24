@@ -20,6 +20,7 @@ from src.api_models import (
     DecisionRequest,
     LoadRecipeRequest,
     OwnerId,
+    OwnerRemovedOut,
     OwnerRequest,
     PullOut,
     RecipeOut,
@@ -51,6 +52,7 @@ from src.sites import (
     get_site,
     owner_watches_site,
     register_site,
+    remove_owner,
     set_site_stopped,
     set_stop_all,
     update_watch,
@@ -420,6 +422,12 @@ def remove_watch(watch_id: int, owner_id: Annotated[OwnerId, Query()]) -> None:
     """Remove a watch and its criteria (PRV-2)."""
     if not delete_watch(watch_id, owner_id):
         raise ApiError(404, "not_found", "Not found.")
+
+
+@v1.delete("/owners/{owner_id}")
+def delete_owner(owner_id: OwnerId) -> OwnerRemovedOut:
+    """Remove everything held for one owner. An unknown owner answers with zeros (PRV-2)."""
+    return OwnerRemovedOut(**remove_owner(owner_id))
 
 
 # Keep this last: every route on v1 is declared above it.

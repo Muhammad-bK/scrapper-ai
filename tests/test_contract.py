@@ -134,6 +134,18 @@ def test_kill_switch_routes() -> None:
     assert set(schemas["StopAllOut"]["properties"]) == {"stop_all"}
 
 
+def test_owner_removal_route() -> None:
+    contract = _contract()
+    operation = contract["paths"]["/v1/owners/{owner_id}"]["delete"]
+    schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
+    assert schema == {"$ref": "#/components/schemas/OwnerRemovedOut"}
+    params = [p for p in operation["parameters"] if p["in"] == "path"]
+    assert params[0]["schema"]["pattern"] == "^[A-Za-z0-9_-]{1,64}$"
+    assert set(contract["components"]["schemas"]["OwnerRemovedOut"]["properties"]) == {
+        "watches_deleted", "attempts_cleared", "recipes_cleared", "sites_retired",
+    }  # fmt: skip
+
+
 def test_watch_routes() -> None:
     contract = _contract()
     watch, schemas = contract["paths"]["/v1/watches/{watch_id}"], contract["components"]["schemas"]

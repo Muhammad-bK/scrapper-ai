@@ -111,6 +111,13 @@ class StopAllOut(BaseModel):
     stop_all: bool
 
 
+class OwnerRemovedOut(BaseModel):
+    watches_deleted: int
+    attempts_cleared: int
+    recipes_cleared: int
+    sites_retired: int
+
+
 class TaskOut(BaseModel):
     task_id: int
     kind: TaskKind

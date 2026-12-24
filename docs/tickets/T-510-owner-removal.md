@@ -59,8 +59,8 @@ With the `db` fixture. Owner `u1` watches two sites, `u2` watches one of them. `
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_owner_removal.py tests/test_contract.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_owner_removal.py tests/test_contract.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 

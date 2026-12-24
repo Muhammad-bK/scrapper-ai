@@ -359,6 +359,50 @@ def delete_watch(watch_id: int, owner_id: str) -> bool:
     return True
 
 
+def remove_owner(owner_id: str) -> dict:
+    """Delete everything held for one owner, in one transaction (PRV-2, SDD 13.4).
+
+    The three statements below cover every place an owner id is stored (AGENTS.md 12). Sites, recipes,
+    vacancies, runs and costs stay: they describe public websites.
+    """
+    _check_owner_id(owner_id)
+    with connection() as conn:
+        # The sites are locked first, in one order: the order `register_site` and `_lock_watch` take.
+        conn.execute(
+            "SELECT 1 FROM sites WHERE id IN (SELECT site_id FROM watches WHERE owner_id = %s)"
+            " ORDER BY id FOR UPDATE",
+            (owner_id,),
+        )
+        watches = conn.execute(
+            "DELETE FROM watches WHERE owner_id = %s RETURNING site_id", (owner_id,)
+        ).fetchall()
+        # 'removed' also fits the owner id pattern. As an owner it must not count others' rows.
+        values = {"owner": owner_id}
+        attempts = conn.execute(
+            "UPDATE ai_attempts SET hint = NULL, requested_by = 'removed'"
+            " WHERE requested_by = %(owner)s AND %(owner)s <> 'removed'",
+            values,
+        ).rowcount
+        recipes = conn.execute(
+            "UPDATE recipes SET decided_by = 'removed'"
+            " WHERE decided_by = %(owner)s AND %(owner)s <> 'removed'",
+            values,
+        ).rowcount
+        retired = 0
+        for site_id in sorted({watch["site_id"] for watch in watches}):
+            state = "SELECT state FROM sites WHERE id = %s"
+            before = conn.execute(state, (site_id,)).fetchone()["state"]
+            refresh_site_after_watch_change(site_id, conn)
+            after = conn.execute(state, (site_id,)).fetchone()["state"]
+            retired += after == SiteState.RETIRED and before != SiteState.RETIRED
+    return {
+        "watches_deleted": len(watches),
+        "attempts_cleared": attempts,
+        "recipes_cleared": recipes,
+        "sites_retired": retired,
+    }
+
+
 def _lock_watch(conn: psycopg.Connection, watch_id: int, owner_id: str) -> dict | None:
     """The owner's watch, with its site and then itself locked: the order `register_site` takes them."""
     mine = "SELECT * FROM watches WHERE id = %s AND owner_id = %s"
