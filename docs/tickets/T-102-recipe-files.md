@@ -47,9 +47,9 @@ def recipe_errors(data: Any) -> list[str]: ...
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_recipe_io.py` passes
-- [ ] `uv run python -m src.recipe_io recipes/example.yaml` prints `OK`
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_recipe_io.py` passes
+- [x] `uv run python -m src.recipe_io recipes/example.yaml` prints `OK`
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 

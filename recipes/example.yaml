@@ -1,0 +1,24 @@
+schema_version: 1
+start_urls:
+  - https://careers.example.org/search
+listing:
+  format: html
+  item: {css: "tr.job-row"}
+  fields:
+    - {name: title, css: "a.job-link"}
+    - {name: url, css: "a.job-link", attr: href}
+    - {name: location, css: "td.location"}
+    - {name: posting_id, css: "a.job-link", attr: href, regex: "/job/(\\d+)"}
+  pagination: {kind: param, param: startrow, start: 0, step: 25}
+  count: {css: "span.total", regex: "(\\d+)"}
+  anchors:
+    - {css: "table#results"}
+  empty_marker: {text: "No jobs match your search"}
+detail:
+  format: html
+  fields:
+    - {name: description, css: "div.job-description"}
+    - {name: posted_at, css: "meta[itemprop=datePosted]", attr: content}
+  structured_data: fallback
+limits: {max_pages: 50, max_requests: 800, max_megabytes: 100, max_seconds: 1800}
+notes: "Hand-written. List shows 25 jobs per page."

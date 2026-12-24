@@ -87,7 +87,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | Ticket | Title | Depends on | Size | Needs the network or the owner | Status |
 | --- | --- | --- | --- | --- | --- |
 | [T-101](T-101-recipe-models.md) | Recipe models | T-006 | Medium | — | done |
-| [T-102](T-102-recipe-files.md) | Recipe files | T-101 | Small | — | todo |
+| [T-102](T-102-recipe-files.md) | Recipe files | T-101 | Small | — | done |
 | [T-103](T-103-address-rules.md) | Address rules | T-001 | Medium | — | done |
 | [T-104](T-104-robots-rules.md) | robots.txt rules | T-004 | Small | — | done |
 | [T-105](T-105-run-budget.md) | Run budget | T-101 | Small | — | done |
