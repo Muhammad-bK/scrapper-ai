@@ -31,8 +31,8 @@ jobs:
       - run: uv run ruff check src tests
       - run: uv run pytest
         env:
-          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+          TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
       # Stage scripts also run on every change (SDD 18). Each makes and drops its own throwaway database.
       - run: uv run python verify_s1.py
         env:
-          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+          TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
