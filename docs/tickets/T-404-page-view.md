@@ -69,8 +69,8 @@ The view never contains: script code, style rules, comments, hidden form values,
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_page_view.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_page_view.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 
