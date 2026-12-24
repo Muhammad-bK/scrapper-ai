@@ -63,9 +63,9 @@ Use `fastapi.testclient.TestClient` and the `db` fixture. Set `SCRAPER_SERVICE_T
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_api_auth.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
-- [ ] `uv run uvicorn src.api:app --host 127.0.0.1 --port 8100` starts, and `GET http://127.0.0.1:8100/health` answers
+- [x] `uv run pytest tests/test_api_auth.py` passes
+- [x] `uv run ruff check src tests` reports no problems
+- [x] `uv run uvicorn src.api:app --host 127.0.0.1 --port 8100` starts, and `GET http://127.0.0.1:8100/health` answers
 
 ## Not in this ticket
 
