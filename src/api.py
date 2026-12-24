@@ -42,6 +42,7 @@ from src.budget import attempt_spent, month_totals, price_for
 from src.config import get_settings
 from src.db import connection
 from src.delivery import pull
+from src.logsafe import protect_access_log
 from src.migrate import migrate
 from src.models import RecipeOrigin, RecipeState, SiteState, TaskKind, VacancyEvent
 from src.recipe_io import parse_recipe, recipe_errors
@@ -97,6 +98,9 @@ def lifespan(app: FastAPI) -> AbstractAsyncContextManager[None]:
         shutdown.callback(stop_background, threads, stop)
     return shutdown
 
+
+# Uvicorn's access log would otherwise record owner ids and query strings (rules 12 and 15).
+protect_access_log()
 
 # The documentation pages are off, so /health is the only path that answers without a token.
 app = FastAPI(

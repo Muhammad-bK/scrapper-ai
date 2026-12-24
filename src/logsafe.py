@@ -25,6 +25,34 @@ def scrub(text: str, max_chars: int = 2000) -> str:
     return text
 
 
+# The one route that carries an owner id in its path (SDD 9). Every other owner id is in the query.
+_OWNER_PATH = re.compile(r"(/v1/owners/)[^/?\s]+")
+
+
+def safe_request_path(path: str) -> str:
+    """A request path fit for a log: the query string and any owner id removed (rules 12 and 15)."""
+    return _OWNER_PATH.sub(r"\1[owner]", path.partition("?")[0])
+
+
+class AccessLogFilter(logging.Filter):
+    """Rewrites uvicorn's access-log line, `client - "METHOD path HTTP/v" status`, to a safe path."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) == 5:
+            client, method, path, version, status = args
+            record.args = (client, method, safe_request_path(str(path)), version, status)
+        return True
+
+
+def protect_access_log() -> None:
+    """Put the filter on uvicorn's access logger once. Uvicorn sets up logging before it loads the app,
+    so a filter added when `src.api` is imported stays in place."""
+    access = logging.getLogger("uvicorn.access")
+    if not any(isinstance(existing, AccessLogFilter) for existing in access.filters):
+        access.addFilter(AccessLogFilter())
+
+
 def get_logger(name: str) -> logging.Logger:
     """Return the logger "scraper.<name>". The first call sets up the shared handler."""
     parent = logging.getLogger("scraper")

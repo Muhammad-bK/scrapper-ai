@@ -2,7 +2,7 @@ import logging
 
 import pytest
 
-from src.logsafe import get_logger, scrub
+from src.logsafe import AccessLogFilter, get_logger, protect_access_log, safe_request_path, scrub
 
 
 def test_url_query_string_is_removed() -> None:
@@ -61,3 +61,44 @@ def test_get_logger_sets_up_one_handler() -> None:
     assert first.name == "scraper.x"
     assert len(parent.handlers) == 1
     assert parent.level == logging.INFO
+
+
+# --- uvicorn's access log ---
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("/v1/sites?owner_id=profile-7f3a", "/v1/sites"),
+        ("/v1/watches/12/pull?owner_id=profile-7f3a&cursor=40", "/v1/watches/12/pull"),
+        ("/v1/owners/profile-7f3a", "/v1/owners/[owner]"),
+        ("/v1/owners/profile-7f3a?x=1", "/v1/owners/[owner]"),
+        ("/health", "/health"),
+    ],
+)
+def test_a_request_path_loses_its_query_and_owner_id(path: str, expected: str) -> None:
+    assert safe_request_path(path) == expected
+
+
+def test_the_access_log_line_keeps_no_owner_id(caplog: pytest.LogCaptureFixture) -> None:
+    import src.api  # noqa: F401  (importing the service puts the filter in place)
+
+    access = logging.getLogger("uvicorn.access")
+    assert sum(isinstance(f, AccessLogFilter) for f in access.filters) == 1
+    with caplog.at_level(logging.INFO, logger="uvicorn.access"):
+        # The same call and format uvicorn uses for each request.
+        line = '%s - "%s %s HTTP/%s" %d'
+        access.info(line, "127.0.0.1:5000", "DELETE", "/v1/owners/profile-7f3a", "1.1", 200)
+        access.info(line, "127.0.0.1:5000", "GET", "/v1/sites/3?owner_id=profile-7f3a", "1.1", 200)
+    text = caplog.text
+    assert "profile-7f3a" not in text
+    assert "owner_id" not in text
+    assert '"DELETE /v1/owners/[owner] HTTP/1.1" 200' in text
+    assert '"GET /v1/sites/3 HTTP/1.1" 200' in text
+
+
+def test_protecting_twice_adds_one_filter() -> None:
+    protect_access_log()
+    protect_access_log()
+    access = logging.getLogger("uvicorn.access")
+    assert sum(isinstance(f, AccessLogFilter) for f in access.filters) == 1
