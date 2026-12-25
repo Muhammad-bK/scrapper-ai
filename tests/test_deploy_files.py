@@ -52,7 +52,8 @@ def test_compose_has_one_private_service_with_a_memory_limit() -> None:
 def test_compose_takes_every_setting_from_the_host() -> None:
     environment = compose()["services"]["job-scraper"]["environment"]
     for name, value in environment.items():
-        assert value == f"${{{name}}}"
+        # `:-` keeps an unset name empty without a Compose warning; the service then uses its default.
+        assert value == f"${{{name}:-}}"
     assert set(environment) == {name.upper() for name in Settings.model_fields} - {"TEST_DATABASE_URL"}
 
 
