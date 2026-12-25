@@ -96,6 +96,19 @@ class DecisionOut(BaseModel):
     task_id: int | None
 
 
+class RecipeSummary(BaseModel):
+    version: int
+    state: RecipeState
+    origin: RecipeOrigin
+    proven: bool
+    created_at: datetime
+    decided_at: datetime | None
+
+
+class RecipeListOut(BaseModel):
+    recipes: list[RecipeSummary]
+
+
 class OwnerRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

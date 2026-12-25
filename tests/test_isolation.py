@@ -91,6 +91,12 @@ CASES: dict[tuple[str, str], Case] = {
     ("POST", "/v1/sites/{site_id}/recipes/{version}/decision"): Case(
         "/v1/sites/{site}/recipes/{proposed}/decision", "body", {"approve": False}
     ),
+    ("GET", "/v1/sites/{site_id}/recipes"): Case("/v1/sites/{site}/recipes", "query"),
+    # `version` is the live one, which cannot be restored: 409 for its owner. tests/test_rollback.py
+    # covers the successful answer.
+    ("POST", "/v1/sites/{site_id}/recipes/{version}/rollback"): Case(
+        "/v1/sites/{site}/recipes/{version}/rollback", "body", own_status=409, shared_status=409
+    ),
     ("POST", "/v1/sites/{site_id}/collections"): Case(
         "/v1/sites/{site}/collections", "body", own_status=202, shared_status=202
     ),

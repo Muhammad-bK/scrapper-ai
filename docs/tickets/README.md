@@ -189,7 +189,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 
 | Ticket | Title | Depends on | Size | Needs the network or the owner | Status |
 | --- | --- | --- | --- | --- | --- |
-| [T-601](T-601-versions-and-rollback.md) | Recipe versions and rollback | T-407, T-511 | Small | — | todo |
+| [T-601](T-601-versions-and-rollback.md) | Recipe versions and rollback | T-407, T-511 | Small | — | done |
 | [T-602](T-602-repair.md) | Repair | T-412, T-503 | Large | — | done |
 | [T-603](T-603-api-repair.md) | API: start a repair | T-602, T-414, T-511 | Small | — | todo |
 | [T-604](T-604-site-status-api.md) | API: site status | T-503, T-513, T-403, T-511 | Medium | — | done |

@@ -578,6 +578,22 @@
         "title": "Reason",
         "type": "string"
       },
+      "RecipeListOut": {
+        "properties": {
+          "recipes": {
+            "items": {
+              "$ref": "#/components/schemas/RecipeSummary"
+            },
+            "title": "Recipes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "recipes"
+        ],
+        "title": "RecipeListOut",
+        "type": "object"
+      },
       "RecipeOrigin": {
         "enum": [
           "hand",
@@ -689,6 +705,51 @@
         ],
         "title": "RecipeState",
         "type": "string"
+      },
+      "RecipeSummary": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/RecipeOrigin"
+          },
+          "proven": {
+            "title": "Proven",
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/RecipeState"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "state",
+          "origin",
+          "proven",
+          "created_at",
+          "decided_at"
+        ],
+        "title": "RecipeSummary",
+        "type": "object"
       },
       "RegisterSiteOut": {
         "properties": {
@@ -2392,6 +2453,70 @@
       }
     },
     "/v1/sites/{site_id}/recipes": {
+      "get": {
+        "description": "The site's recipe versions, newest first (RCP-8).",
+        "operationId": "read_recipes_v1_sites__site_id__recipes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "title": "Owner Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Recipes"
+      },
       "post": {
         "description": "Store a hand-written recipe as the next proposed version and queue its sample (SET-1, RCP-1).",
         "operationId": "load_recipe_v1_sites__site_id__recipes_post",
@@ -2605,6 +2730,81 @@
           }
         },
         "summary": "Decide"
+      }
+    },
+    "/v1/sites/{site_id}/recipes/{version}/rollback": {
+      "post": {
+        "description": "Make a version that was live before live again (RCP-8).",
+        "operationId": "rollback_v1_sites__site_id__recipes__version__rollback_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rollback"
       }
     },
     "/v1/sites/{site_id}/resume": {

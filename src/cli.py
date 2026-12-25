@@ -26,7 +26,7 @@ from src.logsafe import scrub
 from src.migrate import migrate
 from src.models import Criteria, Limits, RecipeOrigin
 from src.recipe_io import load_recipe_file
-from src.recipes import decide_recipe, failed_checks, get_recipe, save_recipe
+from src.recipes import decide_recipe, failed_checks, get_recipe, rollback_recipe, save_recipe
 from src.repair import run_repair, start_repair
 from src.runs import get_run
 from src.sample import sample_recipe
@@ -166,6 +166,13 @@ def reject(args: argparse.Namespace) -> int:
     _recipe(args.site, args.version)
     decided = decide_recipe(args.site, args.version, False, args.owner)
     print(f"recipe version {decided['version']} is rejected")
+    return 0
+
+
+def rollback(args: argparse.Namespace) -> int:
+    _recipe(args.site, args.version)
+    restored = rollback_recipe(args.site, args.version, args.owner)
+    print(f"recipe version {restored['version']} is active")
     return 0
 
 
@@ -342,6 +349,7 @@ def _build_parser() -> argparse.ArgumentParser:
     for name, handler, text in (
         ("approve", approve, "Approve a sampled version; it becomes active."),
         ("reject", reject, "Reject a proposed version."),
+        ("rollback", rollback, "Make a version that was live before active again."),
     ):
         sub = command(name, handler, text)
         sub.add_argument("--site", type=int, required=True)

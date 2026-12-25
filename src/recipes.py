@@ -59,6 +59,16 @@ def latest_recipe(site_id: int) -> dict | None:
         ).fetchone()
 
 
+def list_recipes(site_id: int) -> list[dict]:
+    """Every version of a site's recipe, newest first, without the body, the sample and the check report."""
+    with connection() as conn:
+        return conn.execute(
+            "SELECT id, site_id, version, state, origin, proven, created_at, decided_at"
+            " FROM recipes WHERE site_id = %s ORDER BY version DESC",
+            (site_id,),
+        ).fetchall()
+
+
 def recipe_from_row(row: dict) -> Recipe:
     return Recipe.model_validate(row["body"])
 
@@ -95,16 +105,38 @@ def decide_recipe(site_id: int, version: int, approve: bool, owner_id: str) -> d
         return _reject(conn, site, recipe, owner_id)
 
 
+def rollback_recipe(site_id: int, version: int, owner_id: str) -> dict:
+    """Make a version that was live before live again, and return its row (SDD 14, RCP-8).
+
+    It needs no sample: the version was approved before. `proven` keeps its value, and vacancies are
+    not touched.
+    """
+    _check_owner_id(owner_id)
+    with connection() as conn:
+        site = _lock_site(conn, site_id)
+        recipe = _find_recipe(conn, site_id, version)
+        if site is None or recipe is None:
+            raise ValueError("recipe not found")
+        if recipe["state"] != RecipeState.SUPERSEDED:
+            raise ValueError("only a version that was live before can be restored")
+        return _make_active(conn, recipe, recipe["proven"], owner_id)
+
+
 def _approve(conn: psycopg.Connection, recipe: dict, owner_id: str) -> dict:
+    # A recipe whose checks found no job, only the empty marker, has never extracted a real job (12.8).
+    validation = recipe["validation"]
+    proven = not (validation is not None and validation.get("unproven") is True)
+    return _make_active(conn, recipe, proven, owner_id)
+
+
+def _make_active(conn: psycopg.Connection, recipe: dict, proven: bool, owner_id: str) -> dict:
+    """Put this version live and the site back to work. The caller holds the site's lock."""
     site_id = recipe["site_id"]
     # The old one steps down first: the database allows one active recipe per site at any moment.
     conn.execute(
         "UPDATE recipes SET state = %s WHERE site_id = %s AND state = %s",
         (RecipeState.SUPERSEDED, site_id, RecipeState.ACTIVE),
     )
-    # A recipe whose checks found no job, only the empty marker, has never extracted a real job (12.8).
-    validation = recipe["validation"]
-    proven = not (validation is not None and validation.get("unproven") is True)
     row = conn.execute(
         """
         UPDATE recipes SET state = %s, proven = %s, decided_at = now(), decided_by = %s

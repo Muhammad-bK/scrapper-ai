@@ -98,6 +98,20 @@ def test_register_route() -> None:
     }  # fmt: skip
 
 
+def test_rollback_routes() -> None:
+    contract = _contract()
+    paths, schemas = contract["paths"], contract["components"]["schemas"]
+    for operation, name in (
+        (paths["/v1/sites/{site_id}/recipes"]["get"], "RecipeListOut"),
+        (paths["/v1/sites/{site_id}/recipes/{version}/rollback"]["post"], "DecisionOut"),
+    ):
+        schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
+        assert schema == {"$ref": f"#/components/schemas/{name}"}
+    assert set(schemas["RecipeSummary"]["properties"]) == {
+        "version", "state", "origin", "proven", "created_at", "decided_at",
+    }  # fmt: skip
+
+
 def test_setup_routes() -> None:
     contract = _contract()
     paths, schemas = contract["paths"], contract["components"]["schemas"]

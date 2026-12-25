@@ -24,7 +24,9 @@ from src.api_models import (
     OwnerRemovedOut,
     OwnerRequest,
     PullOut,
+    RecipeListOut,
     RecipeOut,
+    RecipeSummary,
     RegisterSiteOut,
     RegisterSiteRequest,
     RunOut,
@@ -49,7 +51,15 @@ from src.logsafe import protect_access_log
 from src.migrate import migrate
 from src.models import RecipeOrigin, RecipeState, SiteState, TaskKind, VacancyEvent
 from src.recipe_io import parse_recipe, recipe_errors
-from src.recipes import decide_recipe, failed_checks, get_active_recipe, get_recipe, save_recipe
+from src.recipes import (
+    decide_recipe,
+    failed_checks,
+    get_active_recipe,
+    get_recipe,
+    list_recipes,
+    rollback_recipe,
+    save_recipe,
+)
 from src.runs import get_run
 from src.setup_flow import start_setup
 from src.sites import (
@@ -245,8 +255,13 @@ def decide(site_id: int, version: int, body: DecisionRequest) -> DecisionOut:
         # Another call got there between the check above and the site lock inside decide_recipe.
         _recipe_or_404(site_id, version)
         raise ApiError(409, "conflict", _NOT_WAITING) from exc
+    return _decision_out(site_id, decided, collect=body.approve)
+
+
+def _decision_out(site_id: int, decided: dict, collect: bool) -> DecisionOut:
+    """The answer to a decision or a rollback. A recipe that went live gets its first collection queued."""
     task_id = None
-    if body.approve:
+    if collect:
         task_id = enqueue(TaskKind.COLLECT, site_id)
         if task_id is None:
             # A collection was already queued for the site: that one is the first collection.
@@ -260,6 +275,28 @@ def decide(site_id: int, version: int, body: DecisionRequest) -> DecisionOut:
         site_state=site["state"],
         task_id=task_id,
     )
+
+
+@v1.get("/sites/{site_id}/recipes")
+def read_recipes(site_id: int, owner_id: Annotated[OwnerId, Query()]) -> RecipeListOut:
+    """The site's recipe versions, newest first (RCP-8)."""
+    require_watch(site_id, owner_id)
+    return RecipeListOut(recipes=[
+        RecipeSummary(**{key: row[key] for key in RecipeSummary.model_fields})
+        for row in list_recipes(site_id)
+    ])
+
+
+@v1.post("/sites/{site_id}/recipes/{version}/rollback")
+def rollback(site_id: int, version: int, body: OwnerRequest) -> DecisionOut:
+    """Make a version that was live before live again (RCP-8)."""
+    require_watch(site_id, body.owner_id)
+    _recipe_or_404(site_id, version)
+    try:
+        restored = rollback_recipe(site_id, version, body.owner_id)
+    except ValueError as exc:
+        raise ApiError(409, "conflict", str(exc)) from exc
+    return _decision_out(site_id, restored, collect=True)
 
 
 @v1.post("/sites/{site_id}/collections", status_code=202)
