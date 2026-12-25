@@ -2,7 +2,7 @@
 
 The Job Scraper watches company careers pages so that nobody has to check them by hand. It is a companion service for Job Engine: Job Engine asks it for new jobs, and stays the judge of every job.
 
-> **Status, 25 December 2026:** the code for stage S1 is built, and its check passes offline on invented pages. Stage S1 is **not complete**: no real site has been read yet. That is [T-306](docs/tickets/T-306-reference-site-recipe.md), and it waits for the owner. Progress is tracked in [PROJECT_SPEC.md](PROJECT_SPEC.md).
+> **Status, 25 December 2026:** the code for release 1 is built, and the checks for stages S1, S2 and R1 pass offline on invented pages with a fake AI. Nothing has read a real careers site or made a paid AI call yet. Those steps wait for the owner: the reference site ([T-306](docs/tickets/T-306-reference-site-recipe.md)), the experiments (E-02, E-03, E-05 to E-07), the live AI set-up (T-417) and the pilot (T-702). Progress is tracked in [PROJECT_SPEC.md](PROJECT_SPEC.md).
 
 ## How it works
 
@@ -30,6 +30,7 @@ flowchart LR
 | [docs/SRD.md](docs/SRD.md) | The requirements and the decisions behind them |
 | [docs/SDD.md](docs/SDD.md) | The design |
 | [docs/TECH_STACK.md](docs/TECH_STACK.md) | The tools, and why each one |
+| [docs/RUNBOOK.md](docs/RUNBOOK.md) | How the operator keeps the service running |
 | [docs/tickets/README.md](docs/tickets/README.md) | All tickets, in working order |
 | [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) | What was assumed during planning |
 
@@ -163,9 +164,11 @@ Job Engine must treat a failed call as "no news": it keeps its cursor and tries 
 uv run ruff check src tests     # style and simple mistakes
 uv run pytest                   # unit tests, offline, on throwaway databases
 uv run python verify_s1.py      # stage S1, end to end, offline
+uv run python verify_s2.py      # stage S2: AI set-up with a fake AI, offline
+uv run python verify_r1.py      # the pilot feature set, offline
 ```
 
-`verify_s2.py` (stage S2) and `verify_r1.py` (the pilot feature set) do not exist yet. They come with their tickets.
+Each script makes and drops its own throwaway database. The `checks` workflow on GitHub runs all of them.
 
 No check needs the internet or an AI key. Tests that do are marked `live` or `paid`, and are skipped unless someone asks for them by name.
 

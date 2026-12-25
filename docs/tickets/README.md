@@ -198,7 +198,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | [T-607](T-607-full-health.md) | Full health call | T-502, T-511, T-604 | Small | — | done |
 | [T-608](T-608-container-and-database-login.md) | Container, database login and memory limit | T-607 | Medium | — | done |
 | [T-609](T-609-verify-r1.md) | Replay command and stage R1 check script | T-501, T-601, T-603, T-604, T-605, T-606, T-607, T-506, T-507, T-512 | Large | — | done |
-| [T-610](T-610-operator-runbook.md) | Operator runbook | T-608, T-609 | Small | — | todo |
+| [T-610](T-610-operator-runbook.md) | Operator runbook | T-608, T-609 | Small | — | done |
 
 ### Milestone 7 · Pilot
 

@@ -49,10 +49,10 @@ Rules for the text: short sentences, no jargon without a one-line explanation, e
 
 ## Done when
 
-- [ ] `docs/RUNBOOK.md` exists and every command in it was tried
-- [ ] The README links to it
-- [ ] The milestone ledger shows milestone 6 with its evidence
-- [ ] No step in the runbook needs a cloud account
+- [x] `docs/RUNBOOK.md` exists and every command in it was tried
+- [x] The README links to it
+- [x] The milestone ledger shows milestone 6 with its evidence
+- [x] No step in the runbook needs a cloud account
 
 ## Not in this ticket
 
