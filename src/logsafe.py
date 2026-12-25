@@ -9,6 +9,10 @@ _AUTHORIZATION = re.compile(r"(authorization:)[^\r\n]*", re.IGNORECASE)
 _BEARER = re.compile(r"(bearer )\S+", re.IGNORECASE)
 # "key=" also covers "api_key=" and "apikey=". An opening quote is kept, and the value inside it removed.
 _SECRET = re.compile(r"""((?:key|token|secret|password)=["']?)[^\s&"']+""", re.IGNORECASE)
+# The same names written as JSON or Python: "token": "abc", 'api_key': 'abc'. The quoted value goes.
+_QUOTED_SECRET = re.compile(
+    r"""(["'][\w-]*(?:key|token|secret|password)["']\s*:\s*["'])[^"']*""", re.IGNORECASE
+)
 # The look-behind starts a match only at the start of a word, so long text is scanned once.
 _EMAIL = re.compile(r"(?<![\w.+%'-])[\w.+%'-]+@[\w-]+(?:\.[\w-]+)+")
 
@@ -19,6 +23,7 @@ def scrub(text: str, max_chars: int = 2000) -> str:
     text = _AUTHORIZATION.sub(r"\1 [removed]", text)
     text = _BEARER.sub(r"\1[removed]", text)
     text = _SECRET.sub(r"\1[removed]", text)
+    text = _QUOTED_SECRET.sub(r"\1[removed]", text)
     text = _EMAIL.sub("[email]", text)
     if len(text) > max_chars:
         return text[:max_chars] + "…"

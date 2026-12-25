@@ -102,3 +102,30 @@ def test_protecting_twice_adds_one_filter() -> None:
     protect_access_log()
     access = logging.getLogger("uvicorn.access")
     assert sum(isinstance(f, AccessLogFilter) for f in access.filters) == 1
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"token": "abc123secret", "n": 1}',
+        "{'api_key': 'abc123secret'}",
+        '{"Password":"abc123secret"}',
+        '{"client_secret" : "abc123secret"}',
+    ],
+)
+def test_a_quoted_secret_value_is_removed(text: str) -> None:
+    result = scrub(text)
+    assert "abc123secret" not in result
+    assert "[removed]" in result
+
+
+def test_a_quoted_ordinary_value_is_kept() -> None:
+    assert scrub('{"title": "Invented role", "keyword": "x"}') == '{"title": "Invented role", "keyword": "x"}'
+
+
+def test_settings_repr_hides_the_database_addresses() -> None:
+    from src.config import Settings
+
+    settings = Settings(database_url="postgresql://u:pw-hidden@h/db", test_database_url="postgresql://u:pw2@h/p")
+    assert "pw-hidden" not in repr(settings)
+    assert "pw2" not in repr(settings)

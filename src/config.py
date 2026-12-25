@@ -14,8 +14,9 @@ _BOOL_WORDS = {"true": True, "1": True, "yes": True, "false": False, "0": False,
 
 
 class Settings(BaseModel):
-    database_url: str = "postgresql:///job_scraper"
-    test_database_url: str = "postgresql:///postgres"
+    # Repr hidden: a database address can hold a password.
+    database_url: str = Field(default="postgresql:///job_scraper", repr=False)
+    test_database_url: str = Field(default="postgresql:///postgres", repr=False)
 
     scraper_host: str = "127.0.0.1"
     scraper_port: int = 8100
