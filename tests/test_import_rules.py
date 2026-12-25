@@ -27,6 +27,7 @@ NO_AI_MODULES = [
     "src.matching",
     "src.scheduler",
     "src.retention",
+    "src.replay",
 ]
 
 FORBIDDEN_TEXT = {
