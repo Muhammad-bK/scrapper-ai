@@ -3,7 +3,7 @@
 Start it with `uv run uvicorn src.api:app --host 127.0.0.1 --port 8100`.
 """
 
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, nullcontext
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -49,7 +49,7 @@ from src.db import connection
 from src.delivery import pull
 from src.logsafe import protect_access_log
 from src.migrate import migrate
-from src.models import RecipeOrigin, RecipeState, SiteState, TaskKind, VacancyEvent
+from src.models import AttemptKind, RecipeOrigin, RecipeState, SiteState, TaskKind, VacancyEvent
 from src.recipe_io import parse_recipe, recipe_errors
 from src.recipes import (
     decide_recipe,
@@ -60,6 +60,7 @@ from src.recipes import (
     rollback_recipe,
     save_recipe,
 )
+from src.repair import REPAIRABLE_STATES, start_repair
 from src.runs import get_run
 from src.setup_flow import start_setup
 from src.sites import (
@@ -344,16 +345,22 @@ def resume_all() -> StopAllOut:
     return StopAllOut(stop_all=False)
 
 
-def _why_no_setup(site: dict, site_month_left: Decimal, total_month_left: Decimal) -> str | None:
-    """The plain reason a set-up cannot start now, or None when it can."""
-    if site["state"] == SiteState.SETTING_UP:
+def _why_no_start(
+    site: dict, mode: AttemptKind, site_month_left: Decimal, total_month_left: Decimal
+) -> str | None:
+    """The plain reason a set-up or a repair cannot start now, or None when it can."""
+    repair = mode == AttemptKind.REPAIR
+    what = "repair" if repair else "set-up"
+    if not repair and site["state"] == SiteState.SETTING_UP:
         return "A set-up is already running for this site."
-    if site["state"] != SiteState.REGISTERED:
-        return f"Set-up cannot start while the site is in the state '{site['state']}'."
-    if (site["assessment"] or {}).get("supported") is not True:
+    if site["state"] not in (REPAIRABLE_STATES if repair else (SiteState.REGISTERED,)):
+        return f"{what.capitalize()} cannot start while the site is in the state '{site['state']}'."
+    if repair and open_task(site["id"], TaskKind.REPAIR) is not None:
+        return "A repair is already running for this site."
+    if not repair and (site["assessment"] or {}).get("supported") is not True:
         return "The site has not been assessed as supported."
     if price_for(get_settings().llm_model) is None:
-        return "The price of the AI model is not set, so set-up cannot start."
+        return f"The price of the AI model is not set, so {what} cannot start."
     if site_month_left <= 0:
         return "This site's AI budget for the month is used up."
     if total_month_left <= 0:
@@ -363,14 +370,16 @@ def _why_no_setup(site: dict, site_month_left: Decimal, total_month_left: Decima
 
 @v1.get("/sites/{site_id}/setup")
 def read_setup_offer(site_id: int, owner_id: Annotated[OwnerId, Query()]) -> SetupOfferOut:
-    """What a set-up may cost at most, and whether it can start: shown before asking permission (SET-3)."""
+    """What a set-up or repair may cost at most, and whether it can start: shown before asking (SET-3)."""
     require_watch(site_id, owner_id)
     settings = get_settings()
     site_left = max(Decimal(0), settings.ai_cap_site_month_usd - month_totals(site_id)["spent_usd"])
     total_left = max(Decimal(0), settings.ai_cap_total_month_usd - month_totals()["spent_usd"])
-    reason = _why_no_setup(get_site(site_id), site_left, total_left)
+    mode = AttemptKind.SETUP if get_active_recipe(site_id) is None else AttemptKind.REPAIR
+    reason = _why_no_start(get_site(site_id), mode, site_left, total_left)
     return SetupOfferOut(
         site_id=site_id,
+        mode=mode,
         can_start=reason is None,
         reason=reason,
         cap_usd=settings.ai_cap_attempt_usd,
@@ -379,18 +388,31 @@ def read_setup_offer(site_id: int, owner_id: Annotated[OwnerId, Query()]) -> Set
     )
 
 
-@v1.post("/sites/{site_id}/setup", status_code=202)
-def request_setup(site_id: int, body: StartSetupRequest) -> StartSetupOut:
-    """Allow AI set-up up to the stated maximum cost and queue it (SET-3, SET-8)."""
+def _start_paid_work(
+    start: Callable[[int, str, Decimal, str | None], tuple[int, int]], site_id: int, body: StartSetupRequest
+) -> StartSetupOut:
+    """The permission step of set-up and repair: watched site, cost under the cap, then start."""
     require_watch(site_id, body.owner_id)
     cap = get_settings().ai_cap_attempt_usd
     if body.max_cost_usd > cap:
         raise ApiError(400, "invalid_request", _ABOVE_CAP)
     try:
-        attempt_id, task_id = start_setup(site_id, body.owner_id, body.max_cost_usd, body.hint)
+        attempt_id, task_id = start(site_id, body.owner_id, body.max_cost_usd, body.hint)
     except ValueError as exc:
         raise ApiError(409, "conflict", str(exc)) from exc
     return StartSetupOut(attempt_id=attempt_id, task_id=task_id, max_cost_usd=body.max_cost_usd, cap_usd=cap)
+
+
+@v1.post("/sites/{site_id}/setup", status_code=202)
+def request_setup(site_id: int, body: StartSetupRequest) -> StartSetupOut:
+    """Allow AI set-up up to the stated maximum cost and queue it (SET-3, SET-8)."""
+    return _start_paid_work(start_setup, site_id, body)
+
+
+@v1.post("/sites/{site_id}/repair", status_code=202)
+def request_repair(site_id: int, body: StartSetupRequest) -> StartSetupOut:
+    """Allow a repair up to the stated maximum cost and queue it (REP-1, SET-3)."""
+    return _start_paid_work(start_repair, site_id, body)
 
 
 @v1.get("/sites/{site_id}/attempts/{attempt_id}")

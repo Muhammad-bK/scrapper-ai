@@ -49,8 +49,8 @@ With the `db` fixture, a site with an active recipe in state `needs_attention`, 
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_api_repair.py tests/test_isolation.py tests/test_contract.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_api_repair.py tests/test_isolation.py tests/test_contract.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 

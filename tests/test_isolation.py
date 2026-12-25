@@ -107,6 +107,9 @@ CASES: dict[tuple[str, str], Case] = {
     ("POST", "/v1/sites/{site_id}/setup"): Case(
         "/v1/sites/{site}/setup", "body", {"max_cost_usd": "0.10"}, own_status=409, shared_status=409
     ),
+    ("POST", "/v1/sites/{site_id}/repair"): Case(
+        "/v1/sites/{site}/repair", "body", {"max_cost_usd": "0.10"}, own_status=202, shared_status=202
+    ),
     ("GET", "/v1/sites/{site_id}/attempts/{attempt_id}"): Case(
         "/v1/sites/{site}/attempts/{attempt}", "query"
     ),

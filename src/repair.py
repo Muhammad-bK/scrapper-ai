@@ -44,7 +44,7 @@ CONTINUITY_MIN = 5  # known open vacancies and jobs read, below which the check 
 NO_COLLECTION = "No collection has finished for this site yet."
 
 # A site with a live recipe: a working one, or one whose collections keep failing.
-_REPAIRABLE = (SiteState.ACTIVE, SiteState.NEEDS_ATTENTION)
+REPAIRABLE_STATES = (SiteState.ACTIVE, SiteState.NEEDS_ATTENTION)
 
 
 def failure_evidence(site_id: int) -> str:
@@ -103,7 +103,7 @@ def start_repair(site_id: int, owner_id: str, max_cost_usd: Decimal, hint: str |
     site = get_site(site_id)
     if site is None:
         raise ValueError("site not found")
-    if site["state"] not in _REPAIRABLE or get_active_recipe(site_id) is None:
+    if site["state"] not in REPAIRABLE_STATES or get_active_recipe(site_id) is None:
         raise ValueError("repair needs a site with a live recipe")
 
     attempt_id = create_attempt(site_id, AttemptKind.REPAIR, max_cost_usd, owner_id, hint)

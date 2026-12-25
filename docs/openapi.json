@@ -1037,6 +1037,9 @@
             "title": "Cap Usd",
             "type": "string"
           },
+          "mode": {
+            "$ref": "#/components/schemas/AttemptKind"
+          },
           "reason": {
             "anyOf": [
               {
@@ -1063,6 +1066,7 @@
         },
         "required": [
           "site_id",
+          "mode",
           "can_start",
           "reason",
           "cap_usd",
@@ -2807,6 +2811,72 @@
         "summary": "Rollback"
       }
     },
+    "/v1/sites/{site_id}/repair": {
+      "post": {
+        "description": "Allow a repair up to the stated maximum cost and queue it (REP-1, SET-3).",
+        "operationId": "request_repair_v1_sites__site_id__repair_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartSetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartSetupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Repair"
+      }
+    },
     "/v1/sites/{site_id}/resume": {
       "post": {
         "description": "Lift one site's stop.",
@@ -2953,7 +3023,7 @@
     },
     "/v1/sites/{site_id}/setup": {
       "get": {
-        "description": "What a set-up may cost at most, and whether it can start: shown before asking permission (SET-3).",
+        "description": "What a set-up or repair may cost at most, and whether it can start: shown before asking (SET-3).",
         "operationId": "read_setup_offer_v1_sites__site_id__setup_get",
         "parameters": [
           {

@@ -244,6 +244,7 @@ class AttemptOut(BaseModel):
 
 class SetupOfferOut(BaseModel):
     site_id: int
+    mode: AttemptKind  # "repair" when the site has a live recipe, else "setup"
     can_start: bool
     reason: str | None
     cap_usd: Decimal

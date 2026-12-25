@@ -123,6 +123,12 @@ def test_setup_routes() -> None:
     ):
         schema = operation["responses"][status]["content"]["application/json"]["schema"]
         assert schema == {"$ref": f"#/components/schemas/{name}"}
+    repair = paths["/v1/sites/{site_id}/repair"]["post"]
+    schema = repair["responses"]["202"]["content"]["application/json"]["schema"]
+    assert schema == {"$ref": "#/components/schemas/StartSetupOut"}
+    body = repair["requestBody"]["content"]["application/json"]["schema"]
+    assert body == {"$ref": "#/components/schemas/StartSetupRequest"}
+    assert "mode" in schemas["SetupOfferOut"]["required"]
     assert set(schemas["StartSetupRequest"]["required"]) == {"owner_id", "max_cost_usd"}
     assert schemas["StartSetupRequest"]["additionalProperties"] is False
     assert set(schemas["AttemptOut"]["properties"]) == {
