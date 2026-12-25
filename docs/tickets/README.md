@@ -204,7 +204,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 
 | Ticket | Title | Depends on | Size | Needs the network or the owner | Status |
 | --- | --- | --- | --- | --- | --- |
-| [T-701](T-701-pilot-audit-scripts.md) | Pilot audit scripts | T-609 | Medium | — | todo |
+| [T-701](T-701-pilot-audit-scripts.md) | Pilot audit scripts | T-609 | Medium | — | done |
 | [T-702](T-702-pilot-run-and-report.md) | Pilot run and report | T-610, T-701, E-07, T-417 | Large | Network and owner | todo |
 
 ## Tickets that need the owner

@@ -55,9 +55,9 @@ With the `db` fixture and hand-made rows.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_pilot_audit.py` passes
-- [ ] `uv run ruff check .` reports no problems
-- [ ] The four templates exist and each has a header line and one example line
+- [x] `uv run pytest tests/test_pilot_audit.py` passes
+- [x] `uv run ruff check .` reports no problems
+- [x] The four templates exist and each has a header line and one example line
 
 ## Not in this ticket
 
