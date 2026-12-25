@@ -1,17 +1,30 @@
-"""The health of each watched site, as Job Engine shows it to a user (ticket T-604, SDD 15; OPS-3, REL-2).
+"""Status of the watched sites and health of the service (tickets T-604 and T-607, SDD 15; OPS-3, OPS-5,
+REL-2).
 
-Everything here is about the site, which its watchers share, except `watch`: that is the caller's own
+A site's status is about the site, which its watchers share, except `watch`: that is the caller's own
 watch only. Nothing says who else watches the site, how many do, or what they asked for.
+`full_health` gives totals only: no owner, no site name, no address.
 """
 
 from datetime import UTC, datetime, timedelta
 
+import psycopg
+
 from src.budget import month_totals
+from src.config import get_settings
 from src.db import connection
-from src.models import RecipeState, RunKind, SiteState, VacancyStatus
+from src.logsafe import get_logger, scrub
+from src.models import RecipeState, RunKind, SiteState, TaskState, VacancyStatus
+from src.scheduler import HEARTBEAT_KEY
 from src.sites import get_site, stop_all_is_set, suggest_pause
 
+VERSION = "0.1.0"
+HEARTBEAT_MAX_AGE_SECONDS = 120
+QUEUE_MAX_WAIT_SECONDS = 3600
+
 _SCHEDULED_STATES = (SiteState.ACTIVE, SiteState.NEEDS_ATTENTION)
+
+log = get_logger("status")
 
 
 def is_overdue(site: dict, now: datetime) -> bool:
@@ -96,3 +109,83 @@ def site_runs(site_id: int, limit: int) -> list[dict]:
             "SELECT * FROM runs WHERE site_id = %s ORDER BY started_at DESC, id DESC LIMIT %s",
             (site_id, limit),
         ).fetchall()
+
+
+def full_health(now: datetime | None = None) -> dict:
+    """Whether the database, the scheduler and the queue work, in the shape of `HealthOut` (OPS-5).
+
+    A database that cannot be reached is an answer (`down`), not an error.
+    """
+    now = now or datetime.now(UTC)
+    try:
+        return _read_health(now)
+    except psycopg.OperationalError as error:
+        log.error("health call cannot reach the database: %s", scrub(str(error)))
+        return {
+            "status": "down",
+            "problems": ["The database cannot be reached."],
+            "database": False,
+            "migrations": 0,
+            "worker_enabled": False,
+            "heartbeat_age_seconds": None,
+            "queued_tasks": 0,
+            "running_tasks": 0,
+            "oldest_queued_seconds": None,
+            "stop_all": False,
+            "sites_needing_attention": 0,
+            "sites_overdue": 0,
+            "version": "",
+        }
+
+
+def _seconds_since(then: datetime, now: datetime) -> int:
+    return max(0, int((now - then).total_seconds()))
+
+
+def _read_health(now: datetime) -> dict:
+    with connection() as conn:
+        migrations = conn.execute("SELECT count(*) AS total FROM schema_migrations").fetchone()["total"]
+        heartbeat = conn.execute(
+            "SELECT value FROM service_state WHERE key = %s", (HEARTBEAT_KEY,)
+        ).fetchone()
+        tasks = conn.execute(
+            "SELECT count(*) FILTER (WHERE state = %(queued)s) AS queued,"
+            " count(*) FILTER (WHERE state = %(running)s) AS running,"
+            " min(created_at) FILTER (WHERE state = %(queued)s) AS oldest"
+            " FROM tasks WHERE state IN (%(queued)s, %(running)s)",
+            {"queued": TaskState.QUEUED, "running": TaskState.RUNNING},
+        ).fetchone()
+        sites = conn.execute("SELECT state, stopped, next_run_at, interval_seconds FROM sites").fetchall()
+    worker_enabled = get_settings().scraper_run_worker
+    stop_all = stop_all_is_set()
+    age = None if heartbeat is None else _seconds_since(datetime.fromisoformat(heartbeat["value"]), now)
+    oldest = None if tasks["oldest"] is None else _seconds_since(tasks["oldest"], now)
+    overdue = sum(is_overdue(site, now) for site in sites)
+
+    problems = []
+    if worker_enabled and age is None:
+        problems.append("The scheduler has never reported.")
+    elif worker_enabled and age > HEARTBEAT_MAX_AGE_SECONDS:
+        problems.append(f"The scheduler has not reported for {age // 60} minutes.")
+    # The service-wide switch holds work back on purpose, so waiting and late work are not problems then.
+    if not stop_all:
+        if oldest is not None and oldest > QUEUE_MAX_WAIT_SECONDS:
+            problems.append(f"The oldest queued task has waited {oldest // 60} minutes.")
+        if overdue:
+            problems.append("1 site is overdue." if overdue == 1 else f"{overdue} sites are overdue.")
+
+    return {
+        "status": "degraded" if problems else "ok",
+        "problems": problems,
+        "database": True,
+        "migrations": migrations,
+        "worker_enabled": worker_enabled,
+        "heartbeat_age_seconds": age,
+        "queued_tasks": tasks["queued"],
+        "running_tasks": tasks["running"],
+        "oldest_queued_seconds": oldest,
+        "stop_all": stop_all,
+        "sites_needing_attention": sum(site["state"] == SiteState.NEEDS_ATTENTION for site in sites),
+        "sites_overdue": overdue,
+        "version": VERSION,
+    }

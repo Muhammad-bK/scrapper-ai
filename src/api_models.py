@@ -351,3 +351,19 @@ class SitesOut(BaseModel):
 
 class RunsOut(BaseModel):
     runs: list[RunOut]
+
+
+class HealthOut(BaseModel):
+    status: Literal["ok", "degraded", "down"]
+    problems: list[str]  # plain sentences, empty when ok
+    database: bool
+    migrations: int  # rows in schema_migrations
+    worker_enabled: bool  # SCRAPER_RUN_WORKER
+    heartbeat_age_seconds: int | None  # None when no heartbeat was ever written
+    queued_tasks: int
+    running_tasks: int
+    oldest_queued_seconds: int | None
+    stop_all: bool
+    sites_needing_attention: int
+    sites_overdue: int
+    version: str

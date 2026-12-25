@@ -323,6 +323,101 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HealthOut": {
+        "properties": {
+          "database": {
+            "title": "Database",
+            "type": "boolean"
+          },
+          "heartbeat_age_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heartbeat Age Seconds"
+          },
+          "migrations": {
+            "title": "Migrations",
+            "type": "integer"
+          },
+          "oldest_queued_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Queued Seconds"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "queued_tasks": {
+            "title": "Queued Tasks",
+            "type": "integer"
+          },
+          "running_tasks": {
+            "title": "Running Tasks",
+            "type": "integer"
+          },
+          "sites_needing_attention": {
+            "title": "Sites Needing Attention",
+            "type": "integer"
+          },
+          "sites_overdue": {
+            "title": "Sites Overdue",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "degraded",
+              "down"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "stop_all": {
+            "title": "Stop All",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "worker_enabled": {
+            "title": "Worker Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status",
+          "problems",
+          "database",
+          "migrations",
+          "worker_enabled",
+          "heartbeat_age_seconds",
+          "queued_tasks",
+          "running_tasks",
+          "oldest_queued_seconds",
+          "stop_all",
+          "sites_needing_attention",
+          "sites_overdue",
+          "version"
+        ],
+        "title": "HealthOut",
+        "type": "object"
+      },
       "HeldBackItem": {
         "properties": {
           "first_seen": {
@@ -2117,6 +2212,53 @@
           }
         },
         "summary": "Read Costs"
+      }
+    },
+    "/v1/health/full": {
+      "get": {
+        "description": "Whether the database, the scheduler and the queue work. Totals only (OPS-5).",
+        "operationId": "read_full_health_v1_health_full_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Full Health"
       }
     },
     "/v1/owners/{owner_id}": {

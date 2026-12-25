@@ -136,6 +136,7 @@ NOT_OWNER_SCOPED: dict[tuple[str, str], str] = {
     ("POST", "/v1/sites"): "creates a watch and takes no existing id (test_register_shared_site)",
     ("DELETE", "/v1/owners/{owner_id}"): "takes the owner id itself, no other id (test_owner_removal)",
     ("GET", "/v1/costs"): "takes no resource id; lists only the caller's sites",
+    ("GET", "/v1/health/full"): "totals only (test_full_health_holds_totals_only)",
 }
 
 
@@ -413,6 +414,29 @@ def test_routes_without_owner_data(
         response = client.request(method, path, headers=AUTH)
         assert response.status_code == 200, f"{method} {path}: {response.text}"
         assert _leaks(response.text) == []
+    assert _log_leaks(caplog) == []
+
+
+def test_full_health_holds_totals_only(
+    client: TestClient, world: dict, caplog: pytest.LogCaptureFixture
+) -> None:
+    """No owner id, no criteria, no site name and no address, also none with a query string."""
+    query_url = f"https://query.example.test/jobs?team={SECRET}"
+    site_id = create_site(query_url, "Nameful Employer", [])
+    create_watch(site_id, ALICE, ALICE_CRITERIA)
+    enqueue(TaskKind.ASSESS, site_id)
+    caplog.set_level(logging.DEBUG)
+    caplog.clear()
+
+    response = client.get("/v1/health/full", headers=AUTH)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["queued_tasks"] >= 1
+    forbidden = (
+        ALICE, BOB, SECRET, "Working Student", "Research Assistant", "Nameful", "Example",
+        "example.test", "?team=", world["alice"]["url"], world["bob"]["url"],
+    )  # fmt: skip
+    assert [word for word in forbidden if word in response.text] == []
     assert _log_leaks(caplog) == []
 
 

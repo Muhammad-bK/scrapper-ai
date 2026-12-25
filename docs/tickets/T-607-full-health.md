@@ -84,8 +84,8 @@ With the `db` fixture. Pass `now`.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_health_full.py tests/test_isolation.py tests/test_contract.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_health_full.py tests/test_isolation.py tests/test_contract.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 

@@ -237,3 +237,18 @@ def test_status_routes() -> None:
     assert set(schemas["WatchSummary"]["properties"]) == {
         "watch_id", "status", "criteria", "interval_seconds", "last_match_at", "suggest_pause",
     }  # fmt: skip
+
+
+def test_health_full_route() -> None:
+    contract = _contract()
+    operation = contract["paths"]["/v1/health/full"]["get"]
+    schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
+    assert schema == {"$ref": "#/components/schemas/HealthOut"}
+    assert [p for p in operation.get("parameters", []) if p["in"] != "header"] == []
+    health = contract["components"]["schemas"]["HealthOut"]
+    assert set(health["properties"]) == {
+        "status", "problems", "database", "migrations", "worker_enabled", "heartbeat_age_seconds",
+        "queued_tasks", "running_tasks", "oldest_queued_seconds", "stop_all", "sites_needing_attention",
+        "sites_overdue", "version",
+    }  # fmt: skip
+    assert health["properties"]["status"]["enum"] == ["ok", "degraded", "down"]

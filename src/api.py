@@ -20,6 +20,7 @@ from src.api_models import (
     CostOut,
     DecisionOut,
     DecisionRequest,
+    HealthOut,
     HeldBackOut,
     LoadRecipeRequest,
     OwnerId,
@@ -76,12 +77,10 @@ from src.sites import (
     set_stop_all,
     update_watch,
 )
-from src.status import owner_sites, site_runs, site_status
+from src.status import VERSION, full_health, owner_sites, site_runs, site_status
 from src.tasks import enqueue, get_task, open_task
 from src.vacancies import held_back
 from src.worker import start_in_background, stop_background
-
-VERSION = "0.1.0"
 
 _ERRORS = {
     401: ("unauthorized", "The token is missing or wrong."),
@@ -177,6 +176,12 @@ v1 = APIRouter(prefix="/v1", dependencies=[Depends(require_service_token)])
 @v1.get("/ping")
 def ping() -> dict[str, bool]:
     return {"pong": True}
+
+
+@v1.get("/health/full")
+def read_full_health() -> HealthOut:
+    """Whether the database, the scheduler and the queue work. Totals only (OPS-5)."""
+    return HealthOut(**full_health())
 
 
 def require_watch(site_id: int, owner_id: str) -> None:
