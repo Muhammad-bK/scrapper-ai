@@ -137,7 +137,7 @@ The tickets were built by several agents in parallel on 25 December 2026. Where 
 | B30 | While stop-all is on, a site's `overdue` is false (T-604), but the full health call still counts overdue sites without calling it a problem (T-607). When the database is down, the health answer's other fields are empty (`worker_enabled` false, `version` "") | Nothing is meant to run during stop-all. Job Engine must not read the empty fields as real values when the status is `down` |
 | B31 | The E-06 script refuses to start without `--confirm-paid-calls` | So no paid call is made by accident. The ticket's command now includes the flag |
 | B32 | `pilot_audit.py` prints job titles and links for the owner's comparison, and writes no file (T-701) | That printout must not be committed. The filled sheets belong in the git-ignored `experiments/input/pilot/` |
-| B33 | Several modules are past the "about 300 lines" guideline and were not split: `src/api.py` (about 530), `src/sites.py` (about 480), `src/cli.py` (about 460), `src/fetch.py` (about 400), `src/vacancies.py` (about 340), `src/models.py`, `experiments/pilot_audit.py` (435) | AGENTS.md says a split needs its own ticket. Suggested as follow-up work |
+| B33 | Several modules are past the "about 300 lines" guideline and were not split: `src/api.py` (566), `src/cli.py` (494), `src/fetch.py` (483), `src/sites.py` (477), `src/models.py` (376), `src/vacancies.py` (340), `experiments/pilot_audit.py` (435), counted on 25 December 2026 | AGENTS.md says a split needs its own ticket. Suggested as follow-up work |
 
 ## How the work went (25 December 2026)
 
