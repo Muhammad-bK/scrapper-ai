@@ -65,9 +65,9 @@ The six groups above.
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_isolation.py` passes
-- [ ] Every `/v1` route of the contract file is covered by point 2
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_isolation.py` passes
+- [x] Every `/v1` route of the contract file is covered by point 2
+- [x] `uv run ruff check src tests` reports no problems
 
 Later tickets that add a route (T-601, T-603 to T-607) must add it here. Their own "Done when" lists say so.
 

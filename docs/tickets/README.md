@@ -181,7 +181,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | [T-508](T-508-kill-switch-api.md) | Kill switches | T-302, T-502 | Small | — | done |
 | [T-509](T-509-watch-api.md) | API: change, pause and remove a watch | T-413, T-502 | Medium | — | done |
 | [T-510](T-510-owner-removal.md) | Removing an owner | T-509, T-401 | Small | — | done |
-| [T-511](T-511-owner-isolation-tests.md) | Owner isolation tests | T-508, T-509, T-510, T-414 | Medium | — | todo |
+| [T-511](T-511-owner-isolation-tests.md) | Owner isolation tests | T-508, T-509, T-510, T-414 | Medium | — | done |
 | [T-512](T-512-worker-limits.md) | Worker limits | T-212, T-502 | Medium | — | done |
 | [T-513](T-513-pause-suggestion.md) | Pause suggestion | T-303, T-509 | Small | — | done |
 
