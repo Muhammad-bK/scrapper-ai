@@ -193,7 +193,7 @@ Three stage pass marks need work in Job Engine's own repository: a new job sourc
 | [T-602](T-602-repair.md) | Repair | T-412, T-503 | Large | — | done |
 | [T-603](T-603-api-repair.md) | API: start a repair | T-602, T-414, T-511 | Small | — | done |
 | [T-604](T-604-site-status-api.md) | API: site status | T-503, T-513, T-403, T-511 | Medium | — | done |
-| [T-605](T-605-held-back-titles-api.md) | API: held-back titles | T-208, T-511 | Small | — | todo |
+| [T-605](T-605-held-back-titles-api.md) | API: held-back titles | T-208, T-511 | Small | — | done |
 | [T-606](T-606-cost-api.md) | API: AI cost | T-403, T-511 | Small | — | todo |
 | [T-607](T-607-full-health.md) | Full health call | T-502, T-511, T-604 | Small | — | todo |
 | [T-608](T-608-container-and-database-login.md) | Container, database login and memory limit | T-607 | Medium | — | todo |

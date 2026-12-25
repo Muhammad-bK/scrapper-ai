@@ -19,6 +19,7 @@ from src.api_models import (
     AttemptOut,
     DecisionOut,
     DecisionRequest,
+    HeldBackOut,
     LoadRecipeRequest,
     OwnerId,
     OwnerRemovedOut,
@@ -76,6 +77,7 @@ from src.sites import (
 )
 from src.status import owner_sites, site_runs, site_status
 from src.tasks import enqueue, get_task, open_task
+from src.vacancies import held_back
 from src.worker import start_in_background, stop_background
 
 VERSION = "0.1.0"
@@ -470,6 +472,20 @@ def pull_vacancies(
     if any(vacancy["event"] == VacancyEvent.NEW for vacancy in result.vacancies):
         record_match(watch_id, datetime.now(UTC))  # for the pause suggestion (COL-10)
     return PullOut(**result.model_dump())
+
+
+@v1.get("/watches/{watch_id}/held-back")
+def read_held_back(
+    watch_id: int,
+    owner_id: Annotated[OwnerId, Query()],
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> HeldBackOut:
+    """The titles the watch's filter did not send, and why (DEL-7)."""
+    result = held_back(watch_id, owner_id, limit, offset)
+    if result is None:
+        raise ApiError(404, "not_found", "Not found.")
+    return HeldBackOut(**result)
 
 
 @v1.patch("/watches/{watch_id}")

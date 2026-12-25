@@ -62,6 +62,26 @@ def _employment_type_matches(criteria: Criteria, employment_type: str | None) ->
     )
 
 
+def first_failed_check(
+    criteria: Criteria,
+    title: str,
+    description: str | None,
+    location: str | None,
+    employment_type: str | None,
+    work_arrangement: str | None,
+) -> str | None:
+    """The first check of SDD 9.2 that fails, or None when the vacancy matches."""
+    if not _role_matches(criteria, title, description):
+        return "role"
+    if _any_in(criteria.excluded_title_keywords, title):
+        return "excluded_title"
+    if not _location_matches(criteria, location, work_arrangement):
+        return "location"
+    if not _employment_type_matches(criteria, employment_type):
+        return "employment_type"
+    return None
+
+
 def matches(
     criteria: Criteria,
     title: str,
@@ -71,9 +91,5 @@ def matches(
     work_arrangement: str | None,
 ) -> bool:
     """True when the role, excluded-title, location and employment-type checks all pass."""
-    return (
-        _role_matches(criteria, title, description)
-        and not _any_in(criteria.excluded_title_keywords, title)
-        and _location_matches(criteria, location, work_arrangement)
-        and _employment_type_matches(criteria, employment_type)
-    )
+    failed = first_failed_check(criteria, title, description, location, employment_type, work_arrangement)
+    return failed is None

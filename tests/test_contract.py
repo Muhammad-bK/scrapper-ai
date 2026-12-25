@@ -112,6 +112,16 @@ def test_rollback_routes() -> None:
     }  # fmt: skip
 
 
+def test_held_back_route() -> None:
+    contract = _contract()
+    operation = contract["paths"]["/v1/watches/{watch_id}/held-back"]["get"]
+    schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
+    assert schema == {"$ref": "#/components/schemas/HeldBackOut"}
+    assert set(contract["components"]["schemas"]["HeldBackItem"]["properties"]) == {
+        "title", "url", "location", "first_seen", "reason",
+    }  # fmt: skip
+
+
 def test_setup_routes() -> None:
     contract = _contract()
     paths, schemas = contract["paths"], contract["components"]["schemas"]

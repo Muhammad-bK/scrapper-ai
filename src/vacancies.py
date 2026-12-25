@@ -12,8 +12,10 @@ from pydantic import BaseModel
 from src.config import get_settings
 from src.db import connection
 from src.identity import canonical_url
-from src.models import DetailState, KeyStrength, VacancyEvent, VacancyStatus
+from src.matching import first_failed_check
+from src.models import Criteria, DetailState, KeyStrength, VacancyEvent, VacancyStatus
 from src.runs import RunCounts
+from src.sites import get_watch_for_owner
 
 CHANGE_SEQ_LOCK = 724100
 MISSED_RUNS_TO_CLOSE = 2  # SDD 13.2. E-07 decides the final number from the benchmark
@@ -63,6 +65,42 @@ def known_vacancies(site_id: int) -> dict[str, dict]:
     """The site's stored vacancies by key, with the columns a run needs to plan its detail fetches."""
     with connection() as conn:
         return _known(conn, site_id)
+
+
+def held_back(watch_id: int, owner_id: str, limit: int = 100, offset: int = 0) -> dict | None:
+    """The open jobs a watch is not sent, with the reason, newest `last_seen` first (DEL-7).
+
+    None when the watch is missing or not this owner's. `total` equals the pull's `held_back` count.
+    """
+    watch = get_watch_for_owner(watch_id, owner_id)
+    if watch is None:
+        return None
+    criteria = Criteria.model_validate(watch["criteria"])
+    with connection() as conn:
+        rows = conn.execute(
+            "SELECT title, url, location, first_seen, detail_state, text_removed_at, description,"
+            " employment_type, work_arrangement FROM vacancies"
+            " WHERE site_id = %s AND status = %s AND detail_state IN (%s, %s)"
+            " ORDER BY last_seen DESC, id",
+            (watch["site_id"], VacancyStatus.OPEN, DetailState.FULL, DetailState.LISTED_ONLY),
+        ).fetchall()
+    items = []
+    for row in rows:
+        reason = _held_back_reason(criteria, row)
+        if reason is not None:
+            item = {name: row[name] for name in ("title", "url", "location", "first_seen")}
+            items.append({**item, "reason": reason})
+    return {"total": len(items), "items": items[offset : offset + limit]}
+
+
+def _held_back_reason(criteria: Criteria, row: dict) -> str | None:
+    # A job whose text is not there is never sent (see `_sendable` in delivery), whatever the filter says.
+    if row["detail_state"] == DetailState.LISTED_ONLY or row["text_removed_at"] is not None:
+        return "not_fetched"
+    return first_failed_check(
+        criteria, row["title"], row["description"], row["location"],
+        row["employment_type"], row["work_arrangement"],
+    )
 
 
 def _new_state(job: SeenJob, stored: dict | None, min_chars: int) -> DetailState:

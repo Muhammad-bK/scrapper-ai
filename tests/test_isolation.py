@@ -117,6 +117,7 @@ CASES: dict[tuple[str, str], Case] = {
     ("GET", "/v1/runs/{run_id}"): Case("/v1/runs/{run}", "query"),
     # The pull carries the coverage counts and records a match for the pause suggestion (COL-10).
     ("GET", "/v1/watches/{watch_id}/vacancies"): Case("/v1/watches/{watch}/vacancies", "query"),
+    ("GET", "/v1/watches/{watch_id}/held-back"): Case("/v1/watches/{watch}/held-back", "query"),
     ("PATCH", "/v1/watches/{watch_id}"): Case(
         "/v1/watches/{watch}", "body", {"criteria": {"role_keywords": ["Designer"]}}
     ),

@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -210,6 +210,19 @@ class PullOut(BaseModel):
     vacancies: list[VacancyOut]
     coverage: Coverage
     last_run: LastRunOut | None
+
+
+class HeldBackItem(BaseModel):
+    title: str
+    url: str
+    location: str | None
+    first_seen: datetime
+    reason: Literal["role", "excluded_title", "location", "employment_type", "not_fetched"]
+
+
+class HeldBackOut(BaseModel):
+    total: int
+    items: list[HeldBackItem]
 
 
 class StartSetupRequest(BaseModel):

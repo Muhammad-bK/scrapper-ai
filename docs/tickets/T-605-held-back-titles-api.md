@@ -70,8 +70,8 @@ Add the route to `CASES` in `tests/test_isolation.py`. Run `export-openapi` and 
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_held_back.py tests/test_matching.py tests/test_vacancies_pull.py tests/test_isolation.py tests/test_contract.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_held_back.py tests/test_matching.py tests/test_vacancies_pull.py tests/test_isolation.py tests/test_contract.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 
