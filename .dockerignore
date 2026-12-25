@@ -1,0 +1,20 @@
+# Keep secrets, real pages and everything the service does not run out of the build.
+.env
+.env.*
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+.git
+.claude
+.venv
+data/
+experiments/
+tests/
+docs/
+__pycache__
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.ruff_cache
+**/.DS_Store

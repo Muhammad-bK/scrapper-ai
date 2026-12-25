@@ -81,10 +81,10 @@ Builds a fixture site of 2,000 invented jobs in memory, runs one collection over
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_deploy_files.py` passes
-- [ ] `uv run python -m experiments.memory_check` reports a value under 400 MB, and the value is written into `docs/evidence/R1-memory.md`
-- [ ] If Docker is installed locally: `docker build -t job-scraper:local .` works. If it is not, say so in the hand-off. Do not install it
-- [ ] Nothing was deployed, pushed to a registry, or created in any cloud account
+- [x] `uv run pytest tests/test_deploy_files.py` passes
+- [x] `uv run python -m experiments.memory_check` reports a value under 400 MB, and the value is written into `docs/evidence/R1-memory.md`
+- [x] If Docker is installed locally: `docker build -t job-scraper:local .` works. If it is not, say so in the hand-off. Do not install it
+- [x] Nothing was deployed, pushed to a registry, or created in any cloud account
 
 ## Not in this ticket
 

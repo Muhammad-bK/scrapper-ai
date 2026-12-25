@@ -1,0 +1,60 @@
+# One more container next to Job Engine (SDD 19). No port is published: other containers on the
+# shared network reach it as http://job-scraper:8100.
+services:
+  job-scraper:
+    build: ..
+    mem_limit: 512m
+    restart: unless-stopped
+    # Every setting comes from the host's environment. A name that is not set keeps its default
+    # (src/config.py). See .env.example for the meaning of each one.
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      SCRAPER_HOST: ${SCRAPER_HOST}
+      SCRAPER_PORT: ${SCRAPER_PORT}
+      SCRAPER_SERVICE_TOKENS: ${SCRAPER_SERVICE_TOKENS}
+      SCRAPER_RUN_WORKER: ${SCRAPER_RUN_WORKER}
+      SCRAPER_WORKERS: ${SCRAPER_WORKERS}
+      SCRAPER_CONTACT: ${SCRAPER_CONTACT}
+      SCRAPER_MIN_INTERVAL_SECONDS: ${SCRAPER_MIN_INTERVAL_SECONDS}
+      SCRAPER_DAILY_REQUEST_CAP: ${SCRAPER_DAILY_REQUEST_CAP}
+      SCRAPER_MAX_RESPONSE_BYTES: ${SCRAPER_MAX_RESPONSE_BYTES}
+      SCRAPER_CONNECT_TIMEOUT: ${SCRAPER_CONNECT_TIMEOUT}
+      SCRAPER_READ_TIMEOUT: ${SCRAPER_READ_TIMEOUT}
+      SCRAPER_MAX_REDIRECTS: ${SCRAPER_MAX_REDIRECTS}
+      SCRAPER_SIZE_LIMIT: ${SCRAPER_SIZE_LIMIT}
+      SCRAPER_MIN_DESCRIPTION_CHARS: ${SCRAPER_MIN_DESCRIPTION_CHARS}
+      SCRAPER_MAX_DESCRIPTION_CHARS: ${SCRAPER_MAX_DESCRIPTION_CHARS}
+      SCRAPER_DEFAULT_INTERVAL_SECONDS: ${SCRAPER_DEFAULT_INTERVAL_SECONDS}
+      LLM_PROVIDER: ${LLM_PROVIDER}
+      LLM_MODEL: ${LLM_MODEL}
+      LLM_MODEL_STRONG: ${LLM_MODEL_STRONG}
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      LLM_PRICE_INPUT_USD_PER_MTOK: ${LLM_PRICE_INPUT_USD_PER_MTOK}
+      LLM_PRICE_OUTPUT_USD_PER_MTOK: ${LLM_PRICE_OUTPUT_USD_PER_MTOK}
+      LLM_STRONG_PRICE_INPUT_USD_PER_MTOK: ${LLM_STRONG_PRICE_INPUT_USD_PER_MTOK}
+      LLM_STRONG_PRICE_OUTPUT_USD_PER_MTOK: ${LLM_STRONG_PRICE_OUTPUT_USD_PER_MTOK}
+      AI_CAP_ATTEMPT_USD: ${AI_CAP_ATTEMPT_USD}
+      AI_CAP_SITE_MONTH_USD: ${AI_CAP_SITE_MONTH_USD}
+      AI_CAP_TOTAL_MONTH_USD: ${AI_CAP_TOTAL_MONTH_USD}
+      AI_MAX_CALLS: ${AI_MAX_CALLS}
+      AI_MAX_FETCHES: ${AI_MAX_FETCHES}
+      AI_MAX_SECONDS: ${AI_MAX_SECONDS}
+      AI_MAX_OUTPUT_TOKENS: ${AI_MAX_OUTPUT_TOKENS}
+    networks:
+      - shared
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=5)"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+networks:
+  shared:
+    external: true
+    # Placeholder. Job Engine's Compose project defines this network: put its real name here.
+    name: CHANGE_ME_NETWORK
