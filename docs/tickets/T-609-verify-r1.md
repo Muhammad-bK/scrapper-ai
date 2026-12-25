@@ -90,10 +90,10 @@ Add a step to `.github/workflows/checks.yml` that runs `verify_s1.py`, `verify_s
 
 ## Done when
 
-- [ ] `uv run python verify_r1.py` prints 29 `PASS` lines and exits with 0
-- [ ] `uv run pytest` passes
-- [ ] `uv run ruff check .` reports no problems
-- [ ] No database named `job_scraper_test_*` is left behind
+- [x] `uv run python verify_r1.py` prints 29 `PASS` lines and exits with 0
+- [x] `uv run pytest` passes
+- [x] `uv run ruff check .` reports no problems
+- [x] No database named `job_scraper_test_*` is left behind
 
 ## Not in this ticket
 

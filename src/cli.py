@@ -26,8 +26,16 @@ from src.logsafe import scrub
 from src.migrate import migrate
 from src.models import Criteria, Limits, RecipeOrigin
 from src.recipe_io import load_recipe_file
-from src.recipes import decide_recipe, failed_checks, get_recipe, rollback_recipe, save_recipe
+from src.recipes import (
+    decide_recipe,
+    failed_checks,
+    get_active_recipe,
+    get_recipe,
+    rollback_recipe,
+    save_recipe,
+)
 from src.repair import run_repair, start_repair
+from src.replay import replay_all, replay_recipe
 from src.runs import get_run
 from src.sample import sample_recipe
 from src.setup_flow import run_assessment, run_setup, start_setup
@@ -289,6 +297,27 @@ def save_page(args: argparse.Namespace) -> int:
     return 0
 
 
+def replay(args: argparse.Namespace) -> int:
+    """Replay live recipes against their recorded pages (RCP-7). Exit code 1 when any differs."""
+    if args.site is None:
+        results = replay_all()
+    else:
+        _site(args.site)
+        row = get_active_recipe(args.site)
+        if row is None:
+            raise ValueError("this site has no live recipe")
+        results = [replay_recipe(row)]
+    if not results:
+        print("no live recipe to replay")
+    for result in results:
+        head = f"site {result['site_id']} version {result['version']}"
+        if result["ok"]:
+            print(f"{head}: ok, {result['jobs']} jobs")
+        else:
+            print(f"{head}: DIFFERS, {result['jobs']} jobs: {_line('; '.join(result['differences']))}")
+    return 0 if all(result["ok"] for result in results) else 1
+
+
 def run_worker(args: argparse.Namespace) -> int:
     worker.main()
     return 0
@@ -407,6 +436,13 @@ def _build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--site", type=int, required=True)
     sub.add_argument("--url", required=True)
     sub.add_argument("--out", required=True, help="a file path inside data/recorded/")
+
+    sub = command(
+        "replay",
+        replay,
+        "Replay every live recipe against its recorded pages and compare with its sample (no network).",
+    )
+    sub.add_argument("--site", type=int, help="only this site's live recipe")
 
     command("run-worker", run_worker, "Run the worker in this terminal until Ctrl-C.")
 
