@@ -82,6 +82,8 @@ def _fill(value: object, ctx: dict) -> object:
 
 # Every route that takes an owner id and a site, watch, run, task, recipe or attempt id.
 CASES: dict[tuple[str, str], Case] = {
+    ("GET", "/v1/sites/{site_id}"): Case("/v1/sites/{site}", "query"),
+    ("GET", "/v1/sites/{site_id}/runs"): Case("/v1/sites/{site}/runs", "query"),
     ("POST", "/v1/sites/{site_id}/recipes"): Case(
         "/v1/sites/{site}/recipes", "body", {"recipe": "{recipe}"}, own_status=201, shared_status=201
     ),
@@ -120,6 +122,7 @@ NOT_OWNER_SCOPED: dict[tuple[str, str], str] = {
     ("GET", "/v1/ping"): "no id: only checks the token (test_routes_without_owner_data)",
     ("POST", "/v1/stop-all"): "no id: the service-wide switch (test_routes_without_owner_data)",
     ("POST", "/v1/resume-all"): "no id: the service-wide switch (test_routes_without_owner_data)",
+    ("GET", "/v1/sites"): "takes no resource id; lists only the caller's sites (test_site_list)",
     ("POST", "/v1/sites"): "creates a watch and takes no existing id (test_register_shared_site)",
     ("DELETE", "/v1/owners/{owner_id}"): "takes the owner id itself, no other id (test_owner_removal)",
 }
@@ -270,6 +273,9 @@ def test_a_paused_watch_still_lets_its_owner_read(client: TestClient, world: dic
     alice = world["alice"]
     _pause_alice(client, alice)
     for path in (
+        f"/v1/sites/{alice['site']}",
+        f"/v1/sites/{alice['site']}/runs",
+        "/v1/sites",
         f"/v1/sites/{alice['site']}/recipes/{alice['version']}",
         f"/v1/sites/{alice['site']}/setup",
         f"/v1/sites/{alice['site']}/attempts/{alice['attempt']}",
@@ -399,6 +405,30 @@ def test_routes_without_owner_data(
     assert _log_leaks(caplog) == []
 
 
+def _sites(client: TestClient, owner_id: str) -> Response:
+    response = client.get("/v1/sites", params={"owner_id": owner_id}, headers=AUTH)
+    assert response.status_code == 200, response.text
+    return response
+
+
+def test_site_list(client: TestClient, world: dict, caplog: pytest.LogCaptureFixture) -> None:
+    """Bob's list holds the sites he watches and nothing of Alice's, even on a site they share."""
+    alice, bob = world["alice"], world["bob"]
+    caplog.set_level(logging.DEBUG)
+    caplog.clear()
+    own = _sites(client, BOB)
+    assert [site["site_id"] for site in own.json()["sites"]] == [bob["site"]]
+    assert _leaks(own.text) == []
+    assert _sites(client, "nobody-here").json() == {"sites": []}
+
+    bob_on_a = _register_bob_on_a(client, alice)
+    shared = _sites(client, BOB)
+    watches = {site["site_id"]: site["watch"]["watch_id"] for site in shared.json()["sites"]}
+    assert watches == {bob["site"]: bob["watch"], alice["site"]: bob_on_a["watch"]}
+    assert _leaks(shared.text) == []
+    assert _log_leaks(caplog) == []
+
+
 # --- 5: shared data stays shared, private data stays private ---
 
 
@@ -412,6 +442,13 @@ def _titles(client: TestClient, watch_id: int, owner_id: str) -> tuple[list[str]
 def test_each_watcher_gets_their_own_criteria(client: TestClient, world: dict) -> None:
     alice = world["alice"]
     bob_on_a = _register_bob_on_a(client, alice)
+
+    # Bob's site status for site A shows his own watch only.
+    status = client.get(f"/v1/sites/{alice['site']}", params={"owner_id": BOB}, headers=AUTH)
+    assert status.status_code == 200, status.text
+    assert status.json()["watch"]["watch_id"] == bob_on_a["watch"]
+    assert status.json()["watch"]["criteria"] == BOB_CRITERIA.model_dump()
+    assert _leaks(status.text) == []
 
     alice_titles, _ = _titles(client, alice["watch"], ALICE)
     bob_titles, bob_pull = _titles(client, bob_on_a["watch"], BOB)

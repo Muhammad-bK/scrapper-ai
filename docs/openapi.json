@@ -360,6 +360,90 @@
         "title": "LastRunOut",
         "type": "object"
       },
+      "LastRunSummary": {
+        "properties": {
+          "changed_count": {
+            "title": "Changed Count",
+            "type": "integer"
+          },
+          "closed_count": {
+            "title": "Closed Count",
+            "type": "integer"
+          },
+          "completeness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Completeness"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "new_count": {
+            "title": "New Count",
+            "type": "integer"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Outcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "$ref": "#/components/schemas/Reason"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "integer"
+          },
+          "seen_count": {
+            "title": "Seen Count",
+            "type": "integer"
+          },
+          "site_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Count"
+          }
+        },
+        "required": [
+          "run_id",
+          "finished_at",
+          "outcome",
+          "reason",
+          "completeness",
+          "seen_count",
+          "site_count",
+          "new_count",
+          "changed_count",
+          "closed_count"
+        ],
+        "title": "LastRunSummary",
+        "type": "object"
+      },
       "LoadRecipeRequest": {
         "additionalProperties": false,
         "properties": {
@@ -866,6 +950,22 @@
         "title": "RunOut",
         "type": "object"
       },
+      "RunsOut": {
+        "properties": {
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/RunOut"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "runs"
+        ],
+        "title": "RunsOut",
+        "type": "object"
+      },
       "SetupOfferOut": {
         "properties": {
           "can_start": {
@@ -925,6 +1025,140 @@
         "title": "SiteState",
         "type": "string"
       },
+      "SiteStatusOut": {
+        "properties": {
+          "active_recipe_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Recipe Version"
+          },
+          "ai_spent_month_usd": {
+            "title": "Ai Spent Month Usd",
+            "type": "string"
+          },
+          "consecutive_failures": {
+            "title": "Consecutive Failures",
+            "type": "integer"
+          },
+          "interval_seconds": {
+            "title": "Interval Seconds",
+            "type": "integer"
+          },
+          "last_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastRunSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Run At"
+          },
+          "open_vacancies": {
+            "title": "Open Vacancies",
+            "type": "integer"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "pending_recipe_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Recipe Version"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SiteState"
+          },
+          "state_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Reason"
+          },
+          "stopped": {
+            "title": "Stopped",
+            "type": "boolean"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "watch": {
+            "$ref": "#/components/schemas/WatchSummary"
+          }
+        },
+        "required": [
+          "site_id",
+          "name",
+          "url",
+          "state",
+          "state_reason",
+          "stopped",
+          "interval_seconds",
+          "next_run_at",
+          "overdue",
+          "last_success_at",
+          "consecutive_failures",
+          "last_run",
+          "active_recipe_version",
+          "pending_recipe_version",
+          "open_vacancies",
+          "ai_spent_month_usd",
+          "watch"
+        ],
+        "title": "SiteStatusOut",
+        "type": "object"
+      },
       "SiteSwitchOut": {
         "properties": {
           "site_id": {
@@ -941,6 +1175,22 @@
           "stopped"
         ],
         "title": "SiteSwitchOut",
+        "type": "object"
+      },
+      "SitesOut": {
+        "properties": {
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/SiteStatusOut"
+            },
+            "title": "Sites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sites"
+        ],
+        "title": "SitesOut",
         "type": "object"
       },
       "StartSetupOut": {
@@ -1506,6 +1756,57 @@
         ],
         "title": "WatchStatus",
         "type": "string"
+      },
+      "WatchSummary": {
+        "properties": {
+          "criteria": {
+            "$ref": "#/components/schemas/Criteria"
+          },
+          "interval_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Seconds"
+          },
+          "last_match_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Match At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WatchStatus"
+          },
+          "suggest_pause": {
+            "title": "Suggest Pause",
+            "type": "boolean"
+          },
+          "watch_id": {
+            "title": "Watch Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "watch_id",
+          "status",
+          "criteria",
+          "interval_seconds",
+          "last_match_at",
+          "suggest_pause"
+        ],
+        "title": "WatchSummary",
+        "type": "object"
       }
     }
   },
@@ -1758,6 +2059,61 @@
       }
     },
     "/v1/sites": {
+      "get": {
+        "description": "Every site this owner watches, with its status (OPS-3).",
+        "operationId": "list_sites_v1_sites_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "owner_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "title": "Owner Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SitesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Sites"
+      },
       "post": {
         "description": "Add a careers URL and this owner's watch on it. A site already held is reused (REG-1, REG-5).",
         "operationId": "register_v1_sites_post",
@@ -1822,6 +2178,72 @@
           }
         },
         "summary": "Register"
+      }
+    },
+    "/v1/sites/{site_id}": {
+      "get": {
+        "description": "One site's status: state, last run, recipe versions and cost (OPS-3, REL-2).",
+        "operationId": "read_site_v1_sites__site_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "title": "Owner Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Site"
       }
     },
     "/v1/sites/{site_id}/attempts/{attempt_id}": {
@@ -2249,6 +2671,84 @@
           }
         },
         "summary": "Resume Site"
+      }
+    },
+    "/v1/sites/{site_id}/runs": {
+      "get": {
+        "description": "The site's latest runs, newest first (OPS-2).",
+        "operationId": "read_site_runs_v1_sites__site_id__runs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "title": "Owner Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Site Runs"
       }
     },
     "/v1/sites/{site_id}/setup": {

@@ -165,3 +165,32 @@ def test_watch_routes() -> None:
         "watch_id", "site_id", "status", "criteria", "interval_seconds", "site_state",
         "site_interval_seconds", "cursor_reset",
     }  # fmt: skip
+
+
+def test_status_routes() -> None:
+    contract = _contract()
+    paths, schemas = contract["paths"], contract["components"]["schemas"]
+    for path, name, names in (
+        ("/v1/sites", "SitesOut", ["owner_id"]),
+        ("/v1/sites/{site_id}", "SiteStatusOut", ["site_id", "owner_id"]),
+        ("/v1/sites/{site_id}/runs", "RunsOut", ["site_id", "owner_id", "limit"]),
+    ):
+        operation = paths[path]["get"]
+        schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
+        assert schema == {"$ref": f"#/components/schemas/{name}"}
+        assert [p["name"] for p in operation["parameters"] if p["in"] != "header"] == names
+    limit = paths["/v1/sites/{site_id}/runs"]["get"]["parameters"]
+    limit_schema = next(p["schema"] for p in limit if p["name"] == "limit")
+    assert (limit_schema["minimum"], limit_schema["maximum"], limit_schema["default"]) == (1, 100, 20)
+    assert set(schemas["SiteStatusOut"]["properties"]) == {
+        "site_id", "name", "url", "state", "state_reason", "stopped", "interval_seconds", "next_run_at",
+        "overdue", "last_success_at", "consecutive_failures", "last_run", "active_recipe_version",
+        "pending_recipe_version", "open_vacancies", "ai_spent_month_usd", "watch",
+    }  # fmt: skip
+    assert set(schemas["LastRunSummary"]["properties"]) == {
+        "run_id", "finished_at", "outcome", "reason", "completeness", "seen_count", "site_count",
+        "new_count", "changed_count", "closed_count",
+    }  # fmt: skip
+    assert set(schemas["WatchSummary"]["properties"]) == {
+        "watch_id", "status", "criteria", "interval_seconds", "last_match_at", "suggest_pause",
+    }  # fmt: skip

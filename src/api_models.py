@@ -257,3 +257,53 @@ class WatchOut(BaseModel):
     site_state: SiteState
     site_interval_seconds: int
     cursor_reset: bool
+
+
+class LastRunSummary(BaseModel):
+    run_id: int
+    finished_at: datetime | None
+    outcome: Outcome | None
+    reason: Reason
+    completeness: Completeness | None
+    seen_count: int
+    site_count: int | None
+    new_count: int
+    changed_count: int
+    closed_count: int
+
+
+class WatchSummary(BaseModel):
+    watch_id: int
+    status: WatchStatus
+    criteria: Criteria
+    interval_seconds: int | None
+    last_match_at: datetime | None
+    suggest_pause: bool
+
+
+class SiteStatusOut(BaseModel):
+    site_id: int
+    name: str
+    url: str
+    state: SiteState
+    state_reason: str | None
+    stopped: bool
+    interval_seconds: int
+    next_run_at: datetime | None
+    overdue: bool
+    last_success_at: datetime | None
+    consecutive_failures: int
+    last_run: LastRunSummary | None
+    active_recipe_version: int | None
+    pending_recipe_version: int | None  # a proposed version that waits for a decision
+    open_vacancies: int
+    ai_spent_month_usd: Decimal
+    watch: WatchSummary  # the caller's own watch only
+
+
+class SitesOut(BaseModel):
+    sites: list[SiteStatusOut]
+
+
+class RunsOut(BaseModel):
+    runs: list[RunOut]

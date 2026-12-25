@@ -28,7 +28,10 @@ from src.api_models import (
     RegisterSiteOut,
     RegisterSiteRequest,
     RunOut,
+    RunsOut,
     SetupOfferOut,
+    SitesOut,
+    SiteStatusOut,
     SiteSwitchOut,
     StartSetupOut,
     StartSetupRequest,
@@ -60,6 +63,7 @@ from src.sites import (
     set_stop_all,
     update_watch,
 )
+from src.status import owner_sites, site_runs, site_status
 from src.tasks import enqueue, get_task, open_task
 from src.worker import start_in_background, stop_background
 
@@ -436,6 +440,35 @@ def remove_watch(watch_id: int, owner_id: Annotated[OwnerId, Query()]) -> None:
 def delete_owner(owner_id: OwnerId) -> OwnerRemovedOut:
     """Remove everything held for one owner. An unknown owner answers with zeros (PRV-2)."""
     return OwnerRemovedOut(**remove_owner(owner_id))
+
+
+@v1.get("/sites")
+def list_sites(owner_id: Annotated[OwnerId, Query()]) -> SitesOut:
+    """Every site this owner watches, with its status (OPS-3)."""
+    return SitesOut(sites=owner_sites(owner_id))
+
+
+@v1.get("/sites/{site_id}")
+def read_site(site_id: int, owner_id: Annotated[OwnerId, Query()]) -> SiteStatusOut:
+    """One site's status: state, last run, recipe versions and cost (OPS-3, REL-2)."""
+    status = site_status(site_id, owner_id)
+    if status is None:
+        raise ApiError(404, "not_found", "Not found.")
+    return SiteStatusOut(**status)
+
+
+@v1.get("/sites/{site_id}/runs")
+def read_site_runs(
+    site_id: int,
+    owner_id: Annotated[OwnerId, Query()],
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> RunsOut:
+    """The site's latest runs, newest first (OPS-2)."""
+    require_watch(site_id, owner_id)
+    return RunsOut(runs=[
+        RunOut(run_id=row["id"], **{key: row[key] for key in RunOut.model_fields if key in row})
+        for row in site_runs(site_id, limit)
+    ])
 
 
 # Keep this last: every route on v1 is declared above it.
