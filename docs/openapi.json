@@ -117,6 +117,47 @@
         "title": "Completeness",
         "type": "string"
       },
+      "CostOut": {
+        "properties": {
+          "attempt_cap_usd": {
+            "title": "Attempt Cap Usd",
+            "type": "string"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "service_cap_usd": {
+            "title": "Service Cap Usd",
+            "type": "string"
+          },
+          "service_spent_usd": {
+            "title": "Service Spent Usd",
+            "type": "string"
+          },
+          "site_cap_usd": {
+            "title": "Site Cap Usd",
+            "type": "string"
+          },
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/SiteCostOut"
+            },
+            "title": "Sites",
+            "type": "array"
+          }
+        },
+        "required": [
+          "month",
+          "service_spent_usd",
+          "service_cap_usd",
+          "site_cap_usd",
+          "attempt_cap_usd",
+          "sites"
+        ],
+        "title": "CostOut",
+        "type": "object"
+      },
       "Coverage": {
         "properties": {
           "collected": {
@@ -1145,6 +1186,39 @@
         "title": "SetupOfferOut",
         "type": "object"
       },
+      "SiteCostOut": {
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "site_id": {
+            "title": "Site Id",
+            "type": "integer"
+          },
+          "spent_usd": {
+            "title": "Spent Usd",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "name",
+          "spent_usd",
+          "calls",
+          "attempts"
+        ],
+        "title": "SiteCostOut",
+        "type": "object"
+      },
       "SiteState": {
         "enum": [
           "registered",
@@ -1970,6 +2044,79 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/v1/costs": {
+      "get": {
+        "description": "AI cost per watched site and for the service in one month (OPS-4, SET-10).",
+        "operationId": "read_costs_v1_costs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "owner_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "title": "Owner Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Month"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Costs"
       }
     },
     "/v1/owners/{owner_id}": {

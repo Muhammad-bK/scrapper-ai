@@ -135,6 +135,7 @@ NOT_OWNER_SCOPED: dict[tuple[str, str], str] = {
     ("GET", "/v1/sites"): "takes no resource id; lists only the caller's sites (test_site_list)",
     ("POST", "/v1/sites"): "creates a watch and takes no existing id (test_register_shared_site)",
     ("DELETE", "/v1/owners/{owner_id}"): "takes the owner id itself, no other id (test_owner_removal)",
+    ("GET", "/v1/costs"): "takes no resource id; lists only the caller's sites",
 }
 
 
@@ -436,6 +437,29 @@ def test_site_list(client: TestClient, world: dict, caplog: pytest.LogCaptureFix
     watches = {site["site_id"]: site["watch"]["watch_id"] for site in shared.json()["sites"]}
     assert watches == {bob["site"]: bob["watch"], alice["site"]: bob_on_a["watch"]}
     assert _leaks(shared.text) == []
+    assert _log_leaks(caplog) == []
+
+
+def test_costs_list_only_the_callers_sites(
+    client: TestClient, world: dict, caplog: pytest.LogCaptureFixture
+) -> None:
+    alice, bob = world["alice"], world["bob"]
+    with connection() as conn:
+        conn.execute("UPDATE sites SET name = 'alice-only-site' WHERE id = %s", (alice["site"],))
+    caplog.set_level(logging.DEBUG)
+    caplog.clear()
+
+    def costs() -> Response:
+        response = client.get("/v1/costs", params={"owner_id": BOB}, headers=AUTH)
+        assert response.status_code == 200, response.text
+        assert _leaks(response.text) == []
+        return response
+
+    alone = costs()
+    assert [site["site_id"] for site in alone.json()["sites"]] == [bob["site"]]
+    assert "alice-only-site" not in alone.text
+    _register_bob_on_a(client, alice)  # watching it too, he sees the site and still nothing of Alice
+    assert sorted(site["site_id"] for site in costs().json()["sites"]) == sorted([alice["site"], bob["site"]])
     assert _log_leaks(caplog) == []
 
 

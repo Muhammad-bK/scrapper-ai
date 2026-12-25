@@ -74,8 +74,8 @@ With the `db` fixture. Two sites; `u1` watches both, `u2` watches one. Insert `a
 
 ## Done when
 
-- [ ] `uv run pytest tests/test_api_costs.py tests/test_isolation.py tests/test_contract.py` passes
-- [ ] `uv run ruff check src tests` reports no problems
+- [x] `uv run pytest tests/test_api_costs.py tests/test_isolation.py tests/test_contract.py` passes
+- [x] `uv run ruff check src tests` reports no problems
 
 ## Not in this ticket
 

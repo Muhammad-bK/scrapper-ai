@@ -5,6 +5,8 @@ never both fit into the same room under a cap. A model with no price is refused:
 no reliable bound. Money is Decimal only.
 """
 
+import re
+from datetime import UTC, datetime
 from decimal import ROUND_CEILING, Decimal
 from typing import Literal
 
@@ -17,6 +19,7 @@ HINT_MAX_CHARS = 500
 CHARS_PER_TOKEN = 3
 _MILLION = Decimal(1_000_000)
 _FOUR_DECIMALS = Decimal("0.0001")
+_MONTH = re.compile(r"[1-9][0-9]{3}-(0[1-9]|1[0-2])")
 
 RefusalCap = Literal["no_price", "attempt", "site_month", "total_month"]
 
@@ -197,3 +200,56 @@ def month_totals(site_id: int | None = None) -> dict:
             {"site": site_id},
         ).fetchone()
     return {"month": row["month"], "spent_usd": Decimal(row["spent_usd"]), "calls": int(row["calls"])}
+
+
+def cost_overview(owner_id: str, month: str | None = None) -> dict:
+    """What AI set-up and repair cost in one UTC month: per site the owner watches, and for the service.
+
+    Money has four decimals. An attempt counts in the month it started. A month that is not `YYYY-MM`
+    raises ValueError.
+    """
+    if month is None:
+        month = datetime.now(UTC).strftime("%Y-%m")
+    if not _MONTH.fullmatch(month):
+        raise ValueError("month must be written as YYYY-MM")
+    in_month = (
+        "{column} >= (%(start)s::timestamp AT TIME ZONE 'UTC')"
+        " AND {column} < ((%(start)s::timestamp + interval '1 month') AT TIME ZONE 'UTC')"
+    )
+    calls_in_month = in_month.format(column="created_at")
+    values = {"owner": owner_id, "start": f"{month}-01"}
+    with connection() as conn, conn.transaction():
+        conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")  # sums that agree
+        total = conn.execute(
+            f"SELECT COALESCE(SUM({_COUNTED}), 0) AS spent FROM ai_calls WHERE {calls_in_month}", values
+        ).fetchone()
+        sites = conn.execute(
+            f"""
+            SELECT s.id AS site_id, s.name, c.spent_usd, c.calls, a.attempts
+            FROM sites s
+            JOIN watches w ON w.site_id = s.id AND w.owner_id = %(owner)s
+            CROSS JOIN LATERAL (
+                SELECT COALESCE(SUM({_COUNTED}), 0) AS spent_usd, COUNT(*) AS calls
+                FROM ai_calls WHERE site_id = s.id AND {calls_in_month}
+            ) c
+            CROSS JOIN LATERAL (
+                SELECT COUNT(*) AS attempts
+                FROM ai_attempts WHERE site_id = s.id AND {in_month.format(column="started_at")}
+            ) a
+            ORDER BY s.name, s.id
+            """,
+            values,
+        ).fetchall()
+    settings = get_settings()
+    return {
+        "month": month,
+        "service_spent_usd": _four(total["spent"]),
+        "service_cap_usd": _four(settings.ai_cap_total_month_usd),
+        "site_cap_usd": _four(settings.ai_cap_site_month_usd),
+        "attempt_cap_usd": _four(settings.ai_cap_attempt_usd),
+        "sites": [{**row, "spent_usd": _four(row["spent_usd"])} for row in sites],
+    }
+
+
+def _four(amount: Decimal) -> Decimal:
+    return Decimal(amount).quantize(_FOUR_DECIMALS)

@@ -265,6 +265,23 @@ class SetupOfferOut(BaseModel):
     total_month_left_usd: Decimal
 
 
+class SiteCostOut(BaseModel):
+    site_id: int
+    name: str
+    spent_usd: Decimal
+    calls: int
+    attempts: int
+
+
+class CostOut(BaseModel):
+    month: str
+    service_spent_usd: Decimal
+    service_cap_usd: Decimal
+    site_cap_usd: Decimal
+    attempt_cap_usd: Decimal
+    sites: list[SiteCostOut]
+
+
 class UpdateWatchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

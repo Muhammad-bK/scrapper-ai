@@ -17,6 +17,7 @@ from starlette.exceptions import HTTPException
 from src.api_models import (
     ApiError,
     AttemptOut,
+    CostOut,
     DecisionOut,
     DecisionRequest,
     HeldBackOut,
@@ -44,7 +45,7 @@ from src.api_models import (
     WatchOut,
 )
 from src.auth import require_service_token
-from src.budget import attempt_spent, month_totals, price_for
+from src.budget import attempt_spent, cost_overview, month_totals, price_for
 from src.config import get_settings
 from src.db import connection
 from src.delivery import pull
@@ -436,6 +437,16 @@ def read_attempt(site_id: int, attempt_id: int, owner_id: Annotated[OwnerId, Que
         spent_usd=attempt_spent(attempt_id),
         **{key: row[key] for key in AttemptOut.model_fields if key in row},
     )
+
+
+@v1.get("/costs")
+def read_costs(owner_id: Annotated[OwnerId, Query()], month: str | None = None) -> CostOut:
+    """AI cost per watched site and for the service in one month (OPS-4, SET-10)."""
+    try:
+        overview = cost_overview(owner_id, month)
+    except ValueError as exc:
+        raise ApiError(400, "invalid_request", str(exc)) from exc
+    return CostOut(**overview)
 
 
 @v1.get("/tasks/{task_id}")

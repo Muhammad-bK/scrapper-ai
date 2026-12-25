@@ -122,6 +122,19 @@ def test_held_back_route() -> None:
     }  # fmt: skip
 
 
+def test_cost_route() -> None:
+    contract = _contract()
+    schemas = contract["components"]["schemas"]
+    operation = contract["paths"]["/v1/costs"]["get"]
+    schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
+    assert schema == {"$ref": "#/components/schemas/CostOut"}
+    assert set(schemas["CostOut"]["properties"]) == {
+        "month", "service_spent_usd", "service_cap_usd", "site_cap_usd", "attempt_cap_usd", "sites",
+    }  # fmt: skip
+    assert set(schemas["SiteCostOut"]["properties"]) == {"site_id", "name", "spent_usd", "calls", "attempts"}
+    assert schemas["CostOut"]["properties"]["service_spent_usd"]["type"] == "string"
+
+
 def test_setup_routes() -> None:
     contract = _contract()
     paths, schemas = contract["paths"], contract["components"]["schemas"]
